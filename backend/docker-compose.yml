@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cherai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cherai}
+      POSTGRES_DB: ${POSTGRES_DB:-cherai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cherai} -d ${POSTGRES_DB:-cherai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cherai}:${POSTGRES_PASSWORD:-cherai}@db:5432/${POSTGRES_DB:-cherai}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-1440}
+      OTP_TTL_MINUTES: ${OTP_TTL_MINUTES:-5}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      OTP_MAX_REQUESTS_PER_10_MIN: ${OTP_MAX_REQUESTS_PER_10_MIN:-5}
+      EXPOSE_OTP_IN_RESPONSE: ${EXPOSE_OTP_IN_RESPONSE:-true}
+      AUTO_CREATE_TABLES: "true"
+      SEED_ON_STARTUP: ${SEED_ON_STARTUP:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-123456}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
