@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../core/constants/app_colors.dart';
@@ -15,29 +15,36 @@ class AppTheme {
       ),
     );
 
+    final poppinsFamily = GoogleFonts.poppins().fontFamily;
+
     return baseTheme.copyWith(
-      textTheme: GoogleFonts.poppinsTextTheme(baseTheme.textTheme)
-          .apply(bodyColor: AppColors.text, displayColor: AppColors.text),
+      textTheme: baseTheme.textTheme.apply(
+        fontFamily: poppinsFamily,
+        bodyColor: AppColors.text,
+        displayColor: AppColors.text,
+      ),
 
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: Colors.white,
+          letterSpacing: 0.2,
         ),
       ),
 
       cardTheme: CardThemeData(
         color: AppColors.surface,
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.08),
+        elevation: 0,
+        shadowColor: const Color(0xFF0A3981).withValues(alpha: 0.08),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+          side: const BorderSide(color: AppColors.border),
         ),
         margin: const EdgeInsets.symmetric(vertical: 6),
       ),

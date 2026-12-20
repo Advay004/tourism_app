@@ -5,7 +5,6 @@ import '../core/config/route_permissions.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/applications/applications_screen.dart';
 import '../features/byelaws/byelaws_screen.dart';
-import '../features/finance/finance_screen.dart';
 import '../features/meetings/meetings_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/safety/safety_screen.dart';
@@ -145,10 +144,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/admin',
       builder: (context, state) => const AdminScreen(),
-    ),
-    GoRoute(
-      path: '/finance',
-      builder: (context, state) => const FinanceScreen(),
     ),
     GoRoute(
       path: '/waivers',

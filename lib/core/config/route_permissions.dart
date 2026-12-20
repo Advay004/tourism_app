@@ -20,12 +20,6 @@ class RoutePermissions {
       UserRole.treasurer,
       UserRole.techCoordinator,
     },
-    '/finance': {
-      UserRole.president,
-      UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.auditor,
-    },
     '/waivers': {
       UserRole.president,
       UserRole.secretary,

@@ -1,16 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_assets.dart';
 
 class AppLogo extends StatelessWidget {
   final double width;
+  final String assetPath;
 
-  const AppLogo({super.key, this.width = 190});
+  const AppLogo({
+    super.key,
+    this.width = 190,
+    this.assetPath = AppAssets.logo,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      AppAssets.logo,
+      assetPath,
       width: width,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) {
