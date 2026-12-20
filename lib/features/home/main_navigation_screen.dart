@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -35,81 +35,101 @@ class MainNavigationScreen extends ConsumerWidget {
         children: pages,
       ),
 
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) QuickActionSheet.show(context);
-          });
-        },
-        backgroundColor: AppColors.primary,
-        elevation: 6,
-        shape: const CircleBorder(),
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [AppColors.primary, AppColors.primaryDark],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+      floatingActionButton: Container(
+        width: 62,
+        height: 62,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1565D8), Color(0xFF073B91)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+          border: Border.all(color: Colors.white, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: FloatingActionButton(
+          onPressed: () {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) QuickActionSheet.show(context);
+            });
+          },
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          highlightElevation: 0,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 32),
         ),
       ),
 
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
 
-      bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        color: Colors.white,
-        elevation: 12,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _navItem(
-                ref: ref,
-                index: 0,
-                activeIcon: Icons.home_rounded,
-                inactiveIcon: Icons.home_outlined,
-                label: l10n.tr('nav.home'),
-                currentIndex: currentIndex,
-              ),
-
-              _navItem(
-                ref: ref,
-                index: 1,
-                activeIcon: Icons.event_rounded,
-                inactiveIcon: Icons.event_outlined,
-                label: l10n.tr('nav.events'),
-                currentIndex: currentIndex,
-              ),
-
-              const SizedBox(width: 44), // Space for floating + button
-
-              _navItem(
-                ref: ref,
-                index: 3,
-                activeIcon: Icons.notifications_rounded,
-                inactiveIcon: Icons.notifications_none_rounded,
-                label: l10n.tr('nav.notices'),
-                currentIndex: currentIndex,
-                badgeCount: unreadCount,
-              ),
-
-              _navItem(
-                ref: ref,
-                index: 4,
-                activeIcon: Icons.grid_view_rounded,
-                inactiveIcon: Icons.grid_view_outlined,
-                label: l10n.tr('nav.more'),
-                currentIndex: currentIndex,
-              ),
-            ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0A3981).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: BottomAppBar(
+          shape: const CircularNotchedRectangle(),
+          notchMargin: 8,
+          height: 66,
+          padding: EdgeInsets.zero,
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 0,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _navItem(
+                  ref: ref,
+                  index: 0,
+                  activeIcon: Icons.home_rounded,
+                  inactiveIcon: Icons.home_outlined,
+                  label: l10n.tr('nav.home'),
+                  currentIndex: currentIndex,
+                ),
+                _navItem(
+                  ref: ref,
+                  index: 1,
+                  activeIcon: Icons.event_rounded,
+                  inactiveIcon: Icons.event_outlined,
+                  label: l10n.tr('nav.events'),
+                  currentIndex: currentIndex,
+                ),
+                const SizedBox(width: 56), // Space for floating + button
+                _navItem(
+                  ref: ref,
+                  index: 3,
+                  activeIcon: Icons.notifications_rounded,
+                  inactiveIcon: Icons.notifications_none_rounded,
+                  label: l10n.tr('nav.notices'),
+                  currentIndex: currentIndex,
+                  badgeCount: unreadCount,
+                ),
+                _navItem(
+                  ref: ref,
+                  index: 4,
+                  activeIcon: Icons.person_rounded,
+                  inactiveIcon: Icons.person_outline_rounded,
+                  label: l10n.tr('nav.more'),
+                  currentIndex: currentIndex,
+                ),
+              ],
+            ),
           ),
         ),
       ),

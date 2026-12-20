@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/route_permissions.dart';
@@ -22,24 +22,60 @@ class MoreScreen extends ConsumerWidget {
 
     final menuItems = <_MoreMenuItem>[
       _MoreMenuItem(
+        icon: Icons.campaign_rounded,
+        title: l10n.tr('nav.notices'),
+        color: const Color(0xFF0A4EB8),
+        onTap: () => AppNavigation.changeTab(ref, 3),
+      ),
+      _MoreMenuItem(
+        icon: Icons.folder_rounded,
+        title: 'Documents',
+        color: const Color(0xFFF5A623),
+        onTap: () => AppNavigation.push(context, '/documents'),
+      ),
+      _MoreMenuItem(
+        icon: Icons.menu_book_rounded,
+        title: 'Voice of Cherai',
+        color: const Color(0xFF00897B),
+        onTap: () => AppNavigation.push(context, '/documents'),
+      ),
+      _MoreMenuItem(
+        icon: Icons.support_agent_rounded,
+        title: 'Help Desk',
+        color: const Color(0xFF1565C0),
+        onTap: () => AppNavigation.push(context, '/help-desk'),
+      ),
+      _MoreMenuItem(
+        icon: Icons.contacts_rounded,
+        title: 'Directory',
+        color: const Color(0xFF7B42F6),
+        onTap: () => AppNavigation.push(context, '/directory'),
+      ),
+      _MoreMenuItem(
         icon: Icons.person_rounded,
         title: l10n.tr('more.profile'),
-        color: const Color(0xFFF2A900),
+        color: const Color(0xFF0284C7),
         onTap: () => AppNavigation.push(context, '/profile'),
       ),
       if (RoutePermissions.canAccess(user.role, '/committee'))
         _MoreMenuItem(
           icon: Icons.contact_phone_rounded,
           title: l10n.tr('more.contacts'),
-          color: const Color(0xFFE53935),
+          color: const Color(0xFF1FA958),
           onTap: () => AppNavigation.push(context, '/committee'),
         ),
-      if (RoutePermissions.canAccess(user.role, '/finance'))
+      _MoreMenuItem(
+        icon: Icons.collections_rounded,
+        title: l10n.tr('more.gallery'),
+        color: const Color(0xFFE65100),
+        onTap: () => AppNavigation.push(context, '/gallery'),
+      ),
+      if (canOpenSettings)
         _MoreMenuItem(
-          icon: Icons.account_balance_wallet_rounded,
-          title: 'Finance',
-          color: const Color(0xFF00897B),
-          onTap: () => AppNavigation.push(context, '/finance'),
+          icon: Icons.settings_rounded,
+          title: l10n.tr('more.settings'),
+          color: const Color(0xFF334155),
+          onTap: () => AppNavigation.push(context, '/settings'),
         ),
       if (RoutePermissions.canAccess(user.role, '/meetings'))
         _MoreMenuItem(
@@ -75,19 +111,6 @@ class MoreScreen extends ConsumerWidget {
           color: const Color(0xFF6A1B9A),
           onTap: () => AppNavigation.push(context, '/admin'),
         ),
-      _MoreMenuItem(
-        icon: Icons.collections_rounded,
-        title: l10n.tr('more.gallery'),
-        color: const Color(0xFFD81B60),
-        onTap: () => AppNavigation.push(context, '/gallery'),
-      ),
-      if (canOpenSettings)
-        _MoreMenuItem(
-          icon: Icons.settings_rounded,
-          title: l10n.tr('more.settings'),
-          color: const Color(0xFF455A64),
-          onTap: () => AppNavigation.push(context, '/settings'),
-        ),
     ];
 
     return Scaffold(
@@ -95,42 +118,36 @@ class MoreScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.tr('more.title')),
         centerTitle: true,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search_rounded),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Search module coming soon')),
-              );
-            },
+            icon: const Icon(Icons.search_rounded, color: Colors.white),
+            onPressed: () => AppNavigation.push(context, '/directory'),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 3x3 Grid of Menu Options
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 0.95,
-              children: menuItems.map((item) => _buildMenuTile(item)).toList(),
+            // Clean 3-column rounded white card grid
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              child: GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.94,
+                children: menuItems.map(_buildMenuTile).toList(),
+              ),
             ),
 
-            const SizedBox(height: 24),
-
-            // Committee Shortcut Card
-            _buildCommitteeShortcutCard(context),
-
-            const SizedBox(height: 24),
-
-            // Quote & Scenic Banner matching Screen 8 in Reference Image
-            _buildScenicQuoteBanner(),
+            // Full-bleed scenic Cherai beach boat footer banner
+            _buildScenicFooter(),
           ],
         ),
       ),
@@ -138,162 +155,127 @@ class MoreScreen extends ConsumerWidget {
   }
 
   Widget _buildMenuTile(_MoreMenuItem item) {
-    return InkWell(
-      onTap: item.onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: item.color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: item.onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0A3981).withValues(alpha: 0.045),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
-              child: Icon(item.icon, color: item.color, size: 28),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              item.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCommitteeShortcutCard(BuildContext context) {
-    return InkWell(
-      onTap: () => AppNavigation.push(context, '/committee'),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(14),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: item.color.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(item.icon, color: item.color, size: 25),
               ),
-              child: const Icon(
-                Icons.groups_rounded,
-                color: AppColors.primary,
-                size: 28,
+              const SizedBox(height: 8),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.2,
+                  height: 1.15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
               ),
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Executive Committee Directory',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'President, Secretary, Treasurer Contact',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: AppColors.secondaryText,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildScenicQuoteBanner() {
-    return Container(
+  Widget _buildScenicFooter() {
+    return SizedBox(
+      height: 220,
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        image: const DecorationImage(
-          image: AssetImage(AppAssets.beach),
-          fit: BoxFit.cover,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            AppAssets.moreFooterBoat,
+            fit: BoxFit.cover,
+            alignment: Alignment.bottomCenter,
+            errorBuilder: (_, __, ___) => Image.asset(
+              AppAssets.beach,
+              fit: BoxFit.cover,
+            ),
+          ),
+          // Soft airy fade at the top blending seamlessly into background
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.background,
+                  AppColors.background.withValues(alpha: 0.72),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.30, 0.72],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+          ),
+          const Positioned(
+            top: 22,
+            left: 20,
+            right: 20,
+            child: Column(
+              children: [
+                Text(
+                  'Cherai – Our Pride',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.primaryDeep,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'Our Responsibility',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.primaryDeep,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Together We Grow',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 15,
+                    fontStyle: FontStyle.italic,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Column(
-          children: [
-            Text(
-              'Cherai – Our Pride',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              'Our Responsibility',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Together We Grow',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 14,
-                fontStyle: FontStyle.italic,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

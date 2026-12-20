@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -219,8 +219,8 @@ class _HelpDeskScreenState extends ConsumerState<HelpDeskScreen> {
                   ? 'ബിലോംഗ് കാർഡ് എങ്ങനെ ഉപയോഗിക്കാം?'
                   : 'How is the BELONG card used?',
               l10n.isMalayalam
-                  ? 'പങ്കാളി സ്ഥാപനങ്ങളിൽ ആനുകൂല്യങ്ങൾ ലഭിക്കാൻ ഡിജിറ്റൽ കാർഡിലെ QR കോഡ് കാണിക്കുക.'
-                  : 'Show the QR code on your digital card at partner properties to claim member privileges.',
+                  ? 'നിങ്ങളുടെ അംഗത്വ നമ്പറും പ്രോപ്പർട്ടി വിവരങ്ങളും അടങ്ങിയ ഡിജിറ്റൽ കാർഡ് കാണിക്കുക.'
+                  : 'Show your digital membership card with your member ID and property details.',
             ),
           ],
         ),

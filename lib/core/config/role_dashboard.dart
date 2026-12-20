@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/user.dart';
 
@@ -68,14 +68,14 @@ const _propertyAction = DashboardAction(
 const _belongAction = DashboardAction(
   icon: Icons.credit_card_rounded,
   label: 'Belong Card',
-  color: Color(0xFFF2A900),
+  color: Color(0xFFE7A220),
   route: '/belong',
 );
 
 const _noticesAction = DashboardAction(
   icon: Icons.campaign_rounded,
   label: 'Notices',
-  color: Color(0xFFE53935),
+  color: Color(0xFF0A4EB8),
   tabIndex: 3,
   noticeBadge: true,
 );
@@ -83,7 +83,7 @@ const _noticesAction = DashboardAction(
 const _eventsAction = DashboardAction(
   icon: Icons.event_rounded,
   label: 'Events',
-  color: Color(0xFF8E24AA),
+  color: Color(0xFF1565C0),
   tabIndex: 1,
 );
 
