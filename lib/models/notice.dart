@@ -12,6 +12,7 @@ class NoticeModel {
   final bool isRead;
   final IconData icon;
   final String? attachmentName;
+  final String? attachmentUrl;
 
   const NoticeModel({
     required this.id,
@@ -23,6 +24,7 @@ class NoticeModel {
     required this.isRead,
     required this.icon,
     this.attachmentName,
+    this.attachmentUrl,
   });
 
   factory NoticeModel.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,7 @@ class NoticeModel {
       isRead: json['is_read'] == true || json['isRead'] == true,
       icon: _iconFor(category),
       attachmentName: json['attachment_name']?.toString(),
+      attachmentUrl: json['attachment_url']?.toString(),
     );
   }
 
@@ -66,7 +69,8 @@ class NoticeModel {
     }
   }
 
-  NoticeModel copyWith({bool? isRead}) {    return NoticeModel(
+  NoticeModel copyWith({bool? isRead}) {
+    return NoticeModel(
       id: id,
       title: title,
       message: message,
@@ -76,10 +80,24 @@ class NoticeModel {
       isRead: isRead ?? this.isRead,
       icon: icon,
       attachmentName: attachmentName,
+      attachmentUrl: attachmentUrl,
     );
   }
 
-  static List<NoticeModel> get initialNotices => [        NoticeModel(
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'message': message,
+        'category': category.name,
+        'category_label': categoryLabel,
+        'timestamp': timestamp.toIso8601String(),
+        'is_read': isRead,
+        'attachment_name': attachmentName,
+        'attachment_url': attachmentUrl,
+      };
+
+  static List<NoticeModel> get initialNotices => [
+        NoticeModel(
           id: 'n_01',
           title: 'Executive Committee Meeting Scheduled',
           message:

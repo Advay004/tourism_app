@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/providers/auth_provider.dart';
 import '../../core/providers/notices_provider.dart';
 import '../../models/notice.dart';
+import '../../models/user.dart';
 
 class NoticesScreen extends ConsumerStatefulWidget {
   const NoticesScreen({super.key});
@@ -33,6 +35,8 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
   Widget build(BuildContext context) {
     final notices = ref.watch(noticesProvider);
     final unreadCount = ref.watch(unreadNoticesCountProvider);
+    final canPublish =
+        ref.watch(currentUserProvider).role.canPublishNoticesAndEvents;
 
     final filteredNotices = notices.where((n) {
       final matchesSearch =
@@ -74,6 +78,19 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
             ),
         ],
       ),
+      floatingActionButton: canPublish
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: FloatingActionButton.extended(
+                heroTag: 'add_notice_fab',
+                onPressed: _showAddNoticeModal,
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Notice'),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           // Search Bar
@@ -465,6 +482,214 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  void _showAddNoticeModal() {
+    final titleCtrl = TextEditingController();
+    final messageCtrl = TextEditingController();
+    final labelCtrl = TextEditingController();
+    final attachmentCtrl = TextEditingController();
+    final attachmentUrlCtrl = TextEditingController();
+    var category = NoticeCategory.announcement;
+    var saving = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.background,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setModalState) => SizedBox(
+          height: MediaQuery.sizeOf(context).height,
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+              title: const Text('Add Notice'),
+              centerTitle: true,
+              flexibleSpace: Container(
+                decoration:
+                    const BoxDecoration(gradient: AppColors.headerGradient),
+              ),
+            ),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 30),
+              child: Column(
+                children: [
+                  _noticeInput(titleCtrl, 'Title', 200, setModalState),
+                  const SizedBox(height: 14),
+                  _noticeCounter(
+                    DropdownButtonFormField<NoticeCategory>(
+                      initialValue: category,
+                      decoration:
+                          const InputDecoration(labelText: 'Notice type'),
+                      items: const [
+                        DropdownMenuItem(
+                            value: NoticeCategory.announcement,
+                            child: Text('Announcement')),
+                        DropdownMenuItem(
+                            value: NoticeCategory.event,
+                            child: Text('Event / Meeting Notice')),
+                        DropdownMenuItem(
+                            value: NoticeCategory.circular,
+                            child: Text('Official Circular')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setModalState(() => category = value);
+                        }
+                      },
+                    ),
+                    '',
+                    0,
+                  ),
+                  const SizedBox(height: 14),
+                  _noticeInput(
+                      messageCtrl, 'Notice details', 10000, setModalState,
+                      maxLines: 7),
+                  const SizedBox(height: 14),
+                  _noticeInput(
+                      labelCtrl, 'Label (optional)', 60, setModalState),
+                  const SizedBox(height: 14),
+                  _noticeInput(attachmentCtrl, 'Attachment name (optional)',
+                      200, setModalState),
+                  const SizedBox(height: 14),
+                  _noticeInput(attachmentUrlCtrl, 'Attachment URL (optional)',
+                      400, setModalState,
+                      keyboardType: TextInputType.url),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton.icon(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (titleCtrl.text.trim().isEmpty ||
+                                  messageCtrl.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Title and details are required.')),
+                                );
+                                return;
+                              }
+                              setModalState(() => saving = true);
+                              final defaultLabel = switch (category) {
+                                NoticeCategory.announcement => 'Announcement',
+                                NoticeCategory.event => 'Meeting Notice',
+                                NoticeCategory.circular => 'Official Circular',
+                              };
+                              final notice = NoticeModel(
+                                id: 'notice_${DateTime.now().millisecondsSinceEpoch}',
+                                title: titleCtrl.text.trim(),
+                                message: messageCtrl.text.trim(),
+                                category: category,
+                                categoryLabel: labelCtrl.text.trim().isEmpty
+                                    ? defaultLabel
+                                    : labelCtrl.text.trim(),
+                                timestamp: DateTime.now(),
+                                isRead: false,
+                                icon: switch (category) {
+                                  NoticeCategory.announcement =>
+                                    Icons.campaign_rounded,
+                                  NoticeCategory.event => Icons.groups_rounded,
+                                  NoticeCategory.circular =>
+                                    Icons.description_rounded,
+                                },
+                                attachmentName:
+                                    attachmentCtrl.text.trim().isEmpty
+                                        ? null
+                                        : attachmentCtrl.text.trim(),
+                                attachmentUrl:
+                                    attachmentUrlCtrl.text.trim().isEmpty
+                                        ? null
+                                        : attachmentUrlCtrl.text.trim(),
+                              );
+                              await ref
+                                  .read(noticesProvider.notifier)
+                                  .addNotice(notice);
+                              if (!mounted || !sheetContext.mounted) return;
+                              Navigator.pop(sheetContext);
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Notice published.')),
+                              );
+                            },
+                      icon: const Icon(Icons.publish_rounded),
+                      label: Text(saving ? 'Publishing…' : 'Add Notice'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF405F9A),
+                        foregroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _noticeInput(
+    TextEditingController controller,
+    String hint,
+    int maxLength,
+    StateSetter setModalState, {
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) {
+    return _noticeCounter(
+      TextField(
+        controller: controller,
+        maxLength: maxLength,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        onChanged: (_) => setModalState(() {}),
+        decoration: InputDecoration(
+          hintText: hint,
+          counterText: '',
+          alignLabelWithHint: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(22),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(22),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          ),
+        ),
+      ),
+      controller.text,
+      maxLength,
+    );
+  }
+
+  Widget _noticeCounter(Widget field, String value, int maxLength) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        field,
+        if (maxLength > 0)
+          Padding(
+            padding: const EdgeInsets.only(right: 10, top: 4),
+            child: Text('${value.length}/$maxLength',
+                style: const TextStyle(
+                    color: AppColors.secondaryText, fontSize: 12)),
+          ),
+      ],
     );
   }
 

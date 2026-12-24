@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/providers/auth_provider.dart';
 import '../../core/providers/content_providers.dart';
 import '../../core/providers/content_service_provider.dart';
 import '../../models/event.dart';
+import '../../models/user.dart';
 
 class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
@@ -50,12 +52,24 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
 
   String _monthShort(String raw) {
     const months = [
-      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
     ];
     final num = int.tryParse(raw);
     if (num != null && num >= 1 && num <= 12) return months[num - 1];
-    return raw.length > 3 ? raw.substring(0, 3).toUpperCase() : raw.toUpperCase();
+    return raw.length > 3
+        ? raw.substring(0, 3).toUpperCase()
+        : raw.toUpperCase();
   }
 
   @override
@@ -63,6 +77,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
     final events = ref.watch(eventsProvider);
     final upcoming = events.where((event) => !event.isPast).toList();
     final past = events.where((event) => event.isPast).toList();
+    final canPublish =
+        ref.watch(currentUserProvider).role.canPublishNoticesAndEvents;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -79,6 +95,19 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
           ),
         ],
       ),
+      floatingActionButton: canPublish
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: FloatingActionButton.extended(
+                heroTag: 'add_event_fab',
+                onPressed: _showAddEventModal,
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Event'),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           // Royal blue curved header housing crisp pill tabs
@@ -563,7 +592,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
                             setModalState(() => submitting = false);
                             messenger.showSnackBar(
                               const SnackBar(
-                                content: Text('Could not complete registration.'),
+                                content:
+                                    Text('Could not complete registration.'),
                                 backgroundColor: AppColors.error,
                               ),
                             );
@@ -742,6 +772,224 @@ class _EventsScreenState extends ConsumerState<EventsScreen>
           ),
         ],
       ),
+    );
+  }
+
+  void _showAddEventModal() {
+    final titleCtrl = TextEditingController();
+    final locationCtrl = TextEditingController();
+    final categoryCtrl = TextEditingController();
+    final seatsCtrl = TextEditingController(text: '0');
+    final descCtrl = TextEditingController();
+    var date = DateTime.now();
+    var time = const TimeOfDay(hour: 10, minute: 0);
+    var saving = false;
+
+    String dateLabel(DateTime value) =>
+        '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.background,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setModalState) => SizedBox(
+          height: MediaQuery.sizeOf(context).height,
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+              title: const Text('Add Event'),
+              centerTitle: true,
+              flexibleSpace: Container(
+                decoration:
+                    const BoxDecoration(gradient: AppColors.headerGradient),
+              ),
+            ),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 30),
+              child: Column(
+                children: [
+                  _eventInput(titleCtrl, 'Event title', 200, setModalState),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: date,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              setModalState(() => date = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today_rounded,
+                              size: 19),
+                          label: Text(dateLabel(date)),
+                          style: _eventPickerStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: time,
+                            );
+                            if (picked != null) {
+                              setModalState(() => time = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.access_time_rounded, size: 19),
+                          label: Text(time.format(context)),
+                          style: _eventPickerStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _eventInput(
+                      locationCtrl, 'Event location', 200, setModalState),
+                  const SizedBox(height: 16),
+                  _eventInput(
+                      categoryCtrl, 'Category (optional)', 60, setModalState),
+                  const SizedBox(height: 16),
+                  _eventInput(
+                    seatsCtrl,
+                    'Seats available (0 for open access)',
+                    5,
+                    setModalState,
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  _eventInput(
+                    descCtrl,
+                    'Event description',
+                    10000,
+                    setModalState,
+                    maxLines: 7,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton.icon(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (titleCtrl.text.trim().isEmpty ||
+                                  locationCtrl.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Event title and location are required.')),
+                                );
+                                return;
+                              }
+                              setModalState(() => saving = true);
+                              final seatCount =
+                                  int.tryParse(seatsCtrl.text.trim()) ?? 0;
+                              final event = EventModel(
+                                id: 'EVT-${DateTime.now().millisecondsSinceEpoch}',
+                                title: titleCtrl.text.trim(),
+                                date: dateLabel(date),
+                                time: time.format(context),
+                                location: locationCtrl.text.trim(),
+                                category: categoryCtrl.text.trim().isEmpty
+                                    ? 'Event'
+                                    : categoryCtrl.text.trim(),
+                                seats: seatCount <= 0
+                                    ? 'Open Access'
+                                    : '$seatCount Seats Left',
+                                description: descCtrl.text.trim(),
+                              );
+                              await ref
+                                  .read(eventsProvider.notifier)
+                                  .addEvent(event);
+                              if (!mounted || !sheetContext.mounted) return;
+                              Navigator.pop(sheetContext);
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(content: Text('Event added.')),
+                              );
+                            },
+                      icon: const Icon(Icons.publish_rounded),
+                      label: Text(saving ? 'Saving…' : 'Add Event'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF405F9A),
+                        foregroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static final ButtonStyle _eventPickerStyle = OutlinedButton.styleFrom(
+    foregroundColor: AppColors.primary,
+    side: const BorderSide(color: AppColors.primary, width: 1.4),
+    minimumSize: const Size.fromHeight(54),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+  );
+
+  Widget _eventInput(
+    TextEditingController controller,
+    String hint,
+    int maxLength,
+    StateSetter setModalState, {
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        TextField(
+          controller: controller,
+          maxLength: maxLength,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          onChanged: (_) => setModalState(() {}),
+          decoration: InputDecoration(
+            hintText: hint,
+            counterText: '',
+            alignLabelWithHint: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(22),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(22),
+              borderSide:
+                  const BorderSide(color: AppColors.primary, width: 1.5),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 10, top: 4),
+          child: Text('${controller.text.length}/$maxLength',
+              style: const TextStyle(
+                  color: AppColors.secondaryText, fontSize: 12)),
+        ),
+      ],
     );
   }
 }

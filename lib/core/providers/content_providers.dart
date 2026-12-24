@@ -17,6 +17,11 @@ class EventsNotifier extends StateNotifier<List<EventModel>> {
   Future<void> refresh() async {
     state = await _service.fetchEvents();
   }
+
+  Future<void> addEvent(EventModel event) async {
+    final saved = await _service.createEvent(event);
+    state = [saved, ...state];
+  }
 }
 
 final eventsProvider =
@@ -99,4 +104,19 @@ class PropertyNotifier extends StateNotifier<List<PropertyModel>> {
 final propertyProvider =
     StateNotifierProvider<PropertyNotifier, List<PropertyModel>>((ref) {
   return PropertyNotifier(ref.watch(contentServiceProvider));
+});
+
+class AllPropertiesNotifier extends StateNotifier<List<PropertyModel>> {
+  AllPropertiesNotifier(this._service) : super(const []);
+
+  final ContentService _service;
+
+  Future<void> refresh() async {
+    state = await _service.fetchAllProperties();
+  }
+}
+
+final allPropertiesProvider =
+    StateNotifierProvider<AllPropertiesNotifier, List<PropertyModel>>((ref) {
+  return AllPropertiesNotifier(ref.watch(contentServiceProvider));
 });

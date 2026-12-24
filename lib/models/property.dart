@@ -60,6 +60,12 @@ class PropertyModel {
   final List<PropertyOutlet> banquetHalls;
   final List<String> gallery;
   final List<PropertyStaff> staff;
+  final String addedByName;
+  final String addedByRole;
+  final String addedByMemberId;
+  final String addedByMobile;
+  final String addedByEmail;
+  final String membershipStatus;
 
   const PropertyModel({
     this.id = '',
@@ -75,6 +81,12 @@ class PropertyModel {
     required this.banquetHalls,
     required this.gallery,
     required this.staff,
+    this.addedByName = '',
+    this.addedByRole = '',
+    this.addedByMemberId = '',
+    this.addedByMobile = '',
+    this.addedByEmail = '',
+    this.membershipStatus = '',
   });
 
   factory PropertyModel.fromJson(Map<String, dynamic> json) {
@@ -96,6 +108,68 @@ class PropertyModel {
       outlets: _list(json['outlets'], PropertyOutlet.fromJson),
       banquetHalls: _list(json['banquet_halls'], PropertyOutlet.fromJson),
       staff: _list(json['staff'], PropertyStaff.fromJson),
+      addedByName: json['added_by_name']?.toString() ?? '',
+      addedByRole: json['added_by_role']?.toString() ?? '',
+      addedByMemberId: json['added_by_member_id']?.toString() ?? '',
+      addedByMobile: json['added_by_mobile']?.toString() ?? '',
+      addedByEmail: json['added_by_email']?.toString() ?? '',
+      membershipStatus: json['membership_status']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'category': category,
+        'location': location,
+        'district': district,
+        'registration_no': registrationNo,
+        'room_count': roomCount,
+        'gallery': gallery,
+        'outlets': outlets
+            .map((o) => {'name': o.name, 'description': o.description})
+            .toList(),
+        'banquet_halls': banquetHalls
+            .map((b) => {'name': b.name, 'description': b.description})
+            .toList(),
+        'added_by_name': addedByName,
+        'added_by_role': addedByRole,
+        'added_by_member_id': addedByMemberId,
+        'added_by_mobile': addedByMobile,
+        'added_by_email': addedByEmail,
+        'membership_status': membershipStatus,
+      };
+
+  PropertyModel copyWith({
+    String? id,
+    String? addedByName,
+    String? addedByRole,
+    String? addedByMemberId,
+    String? addedByMobile,
+    String? addedByEmail,
+    String? membershipStatus,
+    int? roomCount,
+  }) {
+    return PropertyModel(
+      id: id ?? this.id,
+      name: name,
+      category: category,
+      location: location,
+      district: district,
+      registrationNo: registrationNo,
+      roomCount: roomCount ?? this.roomCount,
+      rooms: rooms,
+      amenities: amenities,
+      outlets: outlets,
+      banquetHalls: banquetHalls,
+      gallery: gallery,
+      staff: staff,
+      addedByName: addedByName ?? this.addedByName,
+      addedByRole: addedByRole ?? this.addedByRole,
+      addedByMemberId: addedByMemberId ?? this.addedByMemberId,
+      addedByMobile: addedByMobile ?? this.addedByMobile,
+      addedByEmail: addedByEmail ?? this.addedByEmail,
+      membershipStatus: membershipStatus ?? this.membershipStatus,
     );
   }
 

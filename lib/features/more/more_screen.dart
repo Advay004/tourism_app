@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/navigation_utils.dart';
+import '../../models/user.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -15,10 +16,6 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider);
-    final canOpenSettings = RoutePermissions.canAccess(
-      user.role,
-      '/settings',
-    );
 
     final menuItems = <_MoreMenuItem>[
       _MoreMenuItem(
@@ -28,23 +25,25 @@ class MoreScreen extends ConsumerWidget {
         onTap: () => AppNavigation.changeTab(ref, 3),
       ),
       _MoreMenuItem(
-        icon: Icons.folder_rounded,
-        title: 'Documents',
-        color: const Color(0xFFF5A623),
-        onTap: () => AppNavigation.push(context, '/documents'),
-      ),
-      _MoreMenuItem(
-        icon: Icons.menu_book_rounded,
-        title: 'Voice of Cherai',
-        color: const Color(0xFF00897B),
-        onTap: () => AppNavigation.push(context, '/documents'),
-      ),
-      _MoreMenuItem(
         icon: Icons.support_agent_rounded,
         title: 'Help Desk',
         color: const Color(0xFF1565C0),
         onTap: () => AppNavigation.push(context, '/help-desk'),
       ),
+      if (user.role == UserRole.president || user.role == UserRole.secretary)
+        _MoreMenuItem(
+          icon: Icons.apartment_rounded,
+          title: 'Property Management',
+          color: const Color(0xFF00897B),
+          onTap: () => AppNavigation.push(context, '/property-management'),
+        ),
+      if (user.role == UserRole.president || user.role == UserRole.secretary)
+        _MoreMenuItem(
+          icon: Icons.inbox_rounded,
+          title: 'Help Desk Requests',
+          color: const Color(0xFF1565C0),
+          onTap: () => AppNavigation.push(context, '/help-desk-requests'),
+        ),
       _MoreMenuItem(
         icon: Icons.contacts_rounded,
         title: 'Directory',
@@ -70,13 +69,12 @@ class MoreScreen extends ConsumerWidget {
         color: const Color(0xFFE65100),
         onTap: () => AppNavigation.push(context, '/gallery'),
       ),
-      if (canOpenSettings)
-        _MoreMenuItem(
-          icon: Icons.settings_rounded,
-          title: l10n.tr('more.settings'),
-          color: const Color(0xFF334155),
-          onTap: () => AppNavigation.push(context, '/settings'),
-        ),
+      _MoreMenuItem(
+        icon: Icons.settings_rounded,
+        title: l10n.tr('more.settings'),
+        color: const Color(0xFF334155),
+        onTap: () => AppNavigation.push(context, '/settings'),
+      ),
       if (RoutePermissions.canAccess(user.role, '/meetings'))
         _MoreMenuItem(
           icon: Icons.event_available_rounded,
@@ -91,12 +89,6 @@ class MoreScreen extends ConsumerWidget {
           color: const Color(0xFFEF6C00),
           onTap: () => AppNavigation.push(context, '/applications'),
         ),
-      _MoreMenuItem(
-        icon: Icons.gavel_rounded,
-        title: 'Bye-laws',
-        color: const Color(0xFF5D4037),
-        onTap: () => AppNavigation.push(context, '/byelaws'),
-      ),
       if (RoutePermissions.canAccess(user.role, '/reports'))
         _MoreMenuItem(
           icon: Icons.bar_chart_rounded,

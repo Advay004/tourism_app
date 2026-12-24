@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/user.dart';
 import '../constants/app_colors.dart';
+import '../providers/auth_provider.dart';
 import '../utils/navigation_utils.dart';
 
-class QuickActionSheet extends StatelessWidget {
+class QuickActionSheet extends ConsumerWidget {
   const QuickActionSheet({super.key});
 
   static void show(BuildContext context) {
@@ -16,7 +19,9 @@ class QuickActionSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canPublish =
+        ref.watch(currentUserProvider).role.canPublishNoticesAndEvents;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: const BoxDecoration(
@@ -52,6 +57,30 @@ class QuickActionSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+          if (canPublish) ...[
+            _actionItem(
+              context: context,
+              icon: Icons.campaign_rounded,
+              color: AppColors.primary,
+              title: 'Publish Notice / Circular',
+              subtitle: 'Post an announcement or notice to members',
+              onTap: () {
+                AppNavigation.pop(context);
+                AppNavigation.push(context, '/notices');
+              },
+            ),
+            _actionItem(
+              context: context,
+              icon: Icons.event_note_rounded,
+              color: const Color(0xFF1565C0),
+              title: 'Create Event / Meeting',
+              subtitle: 'Add an upcoming event or committee meeting',
+              onTap: () {
+                AppNavigation.pop(context);
+                AppNavigation.push(context, '/events');
+              },
+            ),
+          ],
           _actionItem(
             context: context,
             icon: Icons.import_contacts_rounded,
