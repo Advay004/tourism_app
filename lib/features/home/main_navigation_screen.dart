@@ -95,6 +95,7 @@ class MainNavigationScreen extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _navItem(
+                  context: context,
                   ref: ref,
                   index: 0,
                   activeIcon: Icons.home_rounded,
@@ -103,6 +104,7 @@ class MainNavigationScreen extends ConsumerWidget {
                   currentIndex: currentIndex,
                 ),
                 _navItem(
+                  context: context,
                   ref: ref,
                   index: 1,
                   activeIcon: Icons.event_rounded,
@@ -112,6 +114,7 @@ class MainNavigationScreen extends ConsumerWidget {
                 ),
                 const SizedBox(width: 56), // Space for floating + button
                 _navItem(
+                  context: context,
                   ref: ref,
                   index: 3,
                   activeIcon: Icons.notifications_rounded,
@@ -121,6 +124,7 @@ class MainNavigationScreen extends ConsumerWidget {
                   badgeCount: unreadCount,
                 ),
                 _navItem(
+                  context: context,
                   ref: ref,
                   index: 4,
                   activeIcon: Icons.person_rounded,
@@ -137,6 +141,7 @@ class MainNavigationScreen extends ConsumerWidget {
   }
 
   Widget _navItem({
+    required BuildContext context,
     required WidgetRef ref,
     required int index,
     required IconData activeIcon,

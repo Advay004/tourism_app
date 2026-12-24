@@ -7,7 +7,8 @@ class RoutePermissions {
   const RoutePermissions._();
 
   static const Map<String, Set<UserRole>> _restricted = {
-    '/settings': {UserRole.president, UserRole.techCoordinator},
+    '/property-management': {UserRole.president, UserRole.secretary},
+    '/help-desk-requests': {UserRole.president, UserRole.secretary},
     '/committee': {
       UserRole.president,
       UserRole.secretary,

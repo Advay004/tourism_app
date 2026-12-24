@@ -37,6 +37,18 @@ extension UserRoleExtension on UserRole {
     }
   }
 
+  /// Whether this role can create/publish notices, events, and meetings.
+  bool get canPublishNoticesAndEvents {
+    return this == UserRole.president ||
+        this == UserRole.secretary ||
+        this == UserRole.executiveCommittee;
+  }
+
+  /// Whether this role can inspect all association properties and owners.
+  bool get canViewAllProperties {
+    return this == UserRole.president || this == UserRole.secretary;
+  }
+
   /// Stable value used when talking to the backend.
   String get apiValue {
     switch (this) {

@@ -13,6 +13,11 @@ class NoticesNotifier extends StateNotifier<List<NoticeModel>> {
     state = await _service.fetchNotices();
   }
 
+  Future<void> addNotice(NoticeModel notice) async {
+    final saved = await _service.createNotice(notice);
+    state = [saved, ...state];
+  }
+
   void markAsRead(String noticeId) {
     state = [
       for (final notice in state)

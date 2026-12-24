@@ -25,6 +25,12 @@ class StorageService {
 
   static const _activatedAccountsKey = 'demo_activated_accounts';
 
+  static const _customNoticesKey = 'custom_notices';
+
+  static const _customEventsKey = 'custom_events';
+
+  static const _customPropertiesKey = 'custom_properties';
+
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
 
   // -------------------------
@@ -209,6 +215,55 @@ class StorageService {
 
     if (raw is Map) return Map<String, dynamic>.from(raw);
     return null;
+  }
+
+  // -------------------------
+  // Locally added notices, events & properties (frontend persistence)
+  // -------------------------
+
+  static Future<List<Map<String, dynamic>>> getCustomNotices() =>
+      _getJsonList(_customNoticesKey);
+
+  static Future<void> saveCustomNotices(List<Map<String, dynamic>> items) =>
+      _saveJsonList(_customNoticesKey, items);
+
+  static Future<List<Map<String, dynamic>>> getCustomEvents() =>
+      _getJsonList(_customEventsKey);
+
+  static Future<void> saveCustomEvents(List<Map<String, dynamic>> items) =>
+      _saveJsonList(_customEventsKey, items);
+
+  static Future<List<Map<String, dynamic>>> getCustomProperties() =>
+      _getJsonList(_customPropertiesKey);
+
+  static Future<void> saveCustomProperties(List<Map<String, dynamic>> items) =>
+      _saveJsonList(_customPropertiesKey, items);
+
+  static Future<List<Map<String, dynamic>>> _getJsonList(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(key);
+    if (raw == null || raw.trim().isEmpty) return <Map<String, dynamic>>[];
+
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {
+      // Ignore corrupted local cache.
+    }
+    return <Map<String, dynamic>>[];
+  }
+
+  static Future<void> _saveJsonList(
+    String key,
+    List<Map<String, dynamic>> items,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(items));
   }
 
   static Map<String, dynamic> _decodeMap(String? raw) {

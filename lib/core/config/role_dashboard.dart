@@ -87,13 +87,6 @@ const _eventsAction = DashboardAction(
   tabIndex: 1,
 );
 
-const _documentsAction = DashboardAction(
-  icon: Icons.folder_shared_rounded,
-  label: 'Documents',
-  color: Color(0xFF00ACC1),
-  route: '/documents',
-);
-
 const _helpAction = DashboardAction(
   icon: Icons.support_agent_rounded,
   label: 'Help Desk',
@@ -137,7 +130,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _directoryAction,
           _noticesAction,
           _eventsAction,
-          _documentsAction,
+          _settingsAction,
           _propertyAction,
           _belongAction,
           _helpAction,
@@ -148,12 +141,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             title: 'Committee Oversight',
             description: 'Review office bearers and executive committee members.',
             route: '/committee',
-          ),
-          RoleTool(
-            icon: Icons.description_rounded,
-            title: 'Official Documents',
-            description: 'Access circulars, agendas and association records.',
-            route: '/documents',
           ),
           RoleTool(
             icon: Icons.import_contacts_rounded,
@@ -174,7 +161,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _directoryAction,
           _noticesAction,
           _eventsAction,
-          _documentsAction,
+          _settingsAction,
           _committeeAction,
           _propertyAction,
           _belongAction,
@@ -193,12 +180,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             description: 'Track upcoming meetings and association events.',
             tabIndex: 1,
           ),
-          RoleTool(
-            icon: Icons.folder_shared_rounded,
-            title: 'Official Documents',
-            description: 'Agendas, minutes and governance records.',
-            route: '/documents',
-          ),
         ],
       );
 
@@ -210,7 +191,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         badgeIcon: Icons.account_balance_rounded,
         actions: [
           _directoryAction,
-          _documentsAction,
+          _settingsAction,
           _noticesAction,
           _eventsAction,
           _committeeAction,
@@ -224,12 +205,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             title: 'Membership Register',
             description: 'Review active members and membership validity.',
             route: '/directory',
-          ),
-          RoleTool(
-            icon: Icons.description_rounded,
-            title: 'Official Records',
-            description: 'Access association documents and reports.',
-            route: '/documents',
           ),
           RoleTool(
             icon: Icons.groups_rounded,
@@ -250,7 +225,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _committeeAction,
           _eventsAction,
           _noticesAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _belongAction,
           _helpAction,
@@ -286,7 +261,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _settingsAction,
           _directoryAction,
-          _documentsAction,
           _noticesAction,
           _eventsAction,
           _helpAction,
@@ -306,12 +280,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             description: 'Support members with account and access issues.',
             route: '/directory',
           ),
-          RoleTool(
-            icon: Icons.folder_shared_rounded,
-            title: 'Technical Documents',
-            description: 'Guides and reference material for the platform.',
-            route: '/documents',
-          ),
         ],
       );
 
@@ -326,7 +294,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _belongAction,
           _noticesAction,
           _eventsAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _helpAction,
         ],
@@ -351,7 +319,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _belongAction,
           _eventsAction,
           _noticesAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _helpAction,
         ],
@@ -381,7 +349,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _belongAction,
           _eventsAction,
           _noticesAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _helpAction,
         ],
@@ -405,7 +373,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _belongAction,
           _eventsAction,
           _noticesAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _helpAction,
         ],
@@ -429,7 +397,7 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _belongAction,
           _eventsAction,
           _noticesAction,
-          _documentsAction,
+          _settingsAction,
           _directoryAction,
           _helpAction,
         ],

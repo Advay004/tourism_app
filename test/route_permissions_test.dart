@@ -4,21 +4,9 @@ import 'package:cherai_tourism_connect/core/config/route_permissions.dart';
 import 'package:cherai_tourism_connect/models/user.dart';
 
 void main() {
-  test('settings is limited to the president and technology coordinator', () {
-    expect(RoutePermissions.canAccess(UserRole.president, '/settings'), isTrue);
-    expect(
-      RoutePermissions.canAccess(UserRole.techCoordinator, '/settings'),
-      isTrue,
-    );
-
-    for (final role in [
-      UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.executiveCommittee,
-      UserRole.member,
-      UserRole.representative,
-    ]) {
-      expect(RoutePermissions.canAccess(role, '/settings'), isFalse);
+  test('settings is available to every signed-in role', () {
+    for (final role in UserRole.values) {
+      expect(RoutePermissions.canAccess(role, '/settings'), isTrue);
     }
   });
 
@@ -52,7 +40,7 @@ void main() {
     expect(RoutePermissions.normalize('/settings?tab=language'), '/settings');
     expect(
       RoutePermissions.canAccess(UserRole.member, '/settings?tab=language'),
-      isFalse,
+      isTrue,
     );
   });
 }

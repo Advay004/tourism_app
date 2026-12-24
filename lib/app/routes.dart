@@ -4,7 +4,6 @@ import '../core/auth/session_manager.dart';
 import '../core/config/route_permissions.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/applications/applications_screen.dart';
-import '../features/byelaws/byelaws_screen.dart';
 import '../features/meetings/meetings_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/safety/safety_screen.dart';
@@ -16,17 +15,18 @@ import '../features/auth/security_setup_screen.dart';
 import '../features/belong/belong_screen.dart';
 import '../features/committee/committee_screen.dart';
 import '../features/directory/directory_screen.dart';
-import '../features/documents/documents_screen.dart';
 import '../features/errors/forbidden_screen.dart';
 import '../features/events/events_screen.dart';
 import '../features/gallery/gallery_screen.dart';
 import '../features/help_desk/help_desk_screen.dart';
+import '../features/help_desk/help_desk_requests_screen.dart';
 import '../features/waivers/waivers_screen.dart';
 import '../features/home/main_navigation_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/property/property_screen.dart';
+import '../features/property/property_management_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/splash/splash_screen.dart';
 
@@ -114,6 +114,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const PropertyScreen(),
     ),
     GoRoute(
+      path: '/property-management',
+      builder: (context, state) => const PropertyManagementScreen(),
+    ),
+    GoRoute(
       path: '/belong',
       builder: (context, state) => const BelongScreen(),
     ),
@@ -122,12 +126,12 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const CommitteeScreen(),
     ),
     GoRoute(
-      path: '/documents',
-      builder: (context, state) => const DocumentsScreen(),
-    ),
-    GoRoute(
       path: '/help-desk',
       builder: (context, state) => const HelpDeskScreen(),
+    ),
+    GoRoute(
+      path: '/help-desk-requests',
+      builder: (context, state) => const HelpDeskRequestsScreen(),
     ),
     GoRoute(
       path: '/directory',
@@ -160,10 +164,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/safety',
       builder: (context, state) => const SafetyScreen(),
-    ),
-    GoRoute(
-      path: '/byelaws',
-      builder: (context, state) => const ByelawsScreen(),
     ),
     GoRoute(
       path: '/reports',

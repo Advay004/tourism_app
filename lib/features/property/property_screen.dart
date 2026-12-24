@@ -21,13 +21,44 @@ class PropertyScreen extends ConsumerStatefulWidget {
   ConsumerState<PropertyScreen> createState() => _PropertyScreenState();
 }
 
-class _PropertyScreenState extends ConsumerState<PropertyScreen> {
+class _PropertyScreenState extends ConsumerState<PropertyScreen>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+  late Future<List<Map<String, dynamic>>> _requests;
 
   @override
   void initState() {
     super.initState();
+    _requests = _loadRequests();
     Future.microtask(() => ref.read(propertyProvider.notifier).refresh());
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadRequests() async {
+    if (!ApiConfig.isConfigured) return const [];
+    final token = await StorageService.getAuthToken();
+    final response = await ApiService().get('/property-requests', token: token);
+    final data = response['data'];
+    if (data is! List) return const [];
+    return data
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  Future<void> _refreshAll() async {
+    final nextRequests = _loadRequests();
+    setState(() => _requests = nextRequests);
+    await Future.wait([
+      ref.read(propertyProvider.notifier).refresh(),
+      nextRequests.catchError((_) => const <Map<String, dynamic>>[]),
+    ]);
   }
 
   @override
@@ -43,19 +74,24 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const SafeBackButton(color: Colors.white),
-        title: const Text('My Property'),
+        title: const Text('My Properties'),
         centerTitle: true,
         flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: AppColors.headerGradient),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refreshAll,
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
             onSelected: (value) {
               if (value == 'add') {
                 _showPropertyModal(context, null);
               } else if (value == 'refresh') {
-                ref.read(propertyProvider.notifier).refresh();
+                _refreshAll();
               } else if (value == 'delete' && property != null) {
                 _deleteProperty(context, property);
               }
@@ -96,15 +132,65 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
           ),
         ],
       ),
-      body: property == null
-          ? _emptyState(context)
-          : RefreshIndicator(
-              onRefresh: () => ref.read(propertyProvider.notifier).refresh(),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 32),
-                child: Column(
-                  children: [
+      body: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: AnimatedBuilder(
+              animation: _tabs,
+              builder: (context, _) => Container(
+                height: 54,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(
+                    color: const Color(0xFF475569),
+                    width: 1.1,
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(27),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _segmentTab(
+                          index: 0,
+                          icon: Icons.domain_rounded,
+                          label: 'My Properties',
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: double.infinity,
+                        color: const Color(0xFF475569),
+                      ),
+                      Expanded(
+                        child: _segmentTab(
+                          index: 1,
+                          icon: Icons.history_rounded,
+                          label: 'Requests &\nHistory',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                property == null
+                    ? _emptyState(context)
+                    : RefreshIndicator(
+                        onRefresh: _refreshAll,
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 32),
+                          child: Column(
+                            children: [
                     // Hero twilight resort pool photo + overlapping property card
                     Stack(
                       clipBehavior: Clip.none,
@@ -368,7 +454,371 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
                 ),
               ),
             ),
+                _requestsHistoryTab(),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _segmentTab({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = _tabs.index == index;
+    return InkWell(
+      onTap: () => _tabs.animateTo(index),
+      child: Container(
+        color: selected ? const Color(0xFFDDE3FF) : Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 19, color: AppColors.text),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.15,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: AppColors.text,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _requestsHistoryTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _requests,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          final err = snapshot.error;
+          final msg = err is ApiException
+              ? err.message
+              : err.toString().replaceFirst('Exception: ', '');
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    msg,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 15, color: AppColors.text),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _refreshAll,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF3E5A8A),
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 28, vertical: 12),
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final requests = snapshot.data ?? const [];
+        if (requests.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: _refreshAll,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [
+                SizedBox(height: 140),
+                Icon(Icons.history_rounded,
+                    size: 48, color: AppColors.secondaryText),
+                SizedBox(height: 12),
+                Center(
+                  child: Text(
+                    'No property requests or history yet.',
+                    style: TextStyle(color: AppColors.secondaryText),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: _refreshAll,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            itemCount: requests.length,
+            itemBuilder: (context, index) => _historyCard(requests[index]),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _historyCard(Map<String, dynamic> request) {
+    final proposed = request['proposed_property'] is Map
+        ? Map<String, dynamic>.from(request['proposed_property'] as Map)
+        : request;
+    final current = request['current_property'] is Map
+        ? Map<String, dynamic>.from(request['current_property'] as Map)
+        : null;
+    final isUpdate = current != null;
+
+    final statusRaw = (request['status'] ?? 'pending').toString().trim();
+    final statusUpper = statusRaw.isEmpty ? 'PENDING' : statusRaw.toUpperCase();
+
+    final Color badgeBg;
+    final Color badgeFg;
+    final String decisionLabel;
+    if (statusUpper == 'APPROVED') {
+      badgeBg = AppColors.successSoft;
+      badgeFg = const Color(0xFF15803D);
+      decisionLabel = 'Approved';
+    } else if (statusUpper == 'REJECTED') {
+      badgeBg = const Color(0xFFFEE2E2);
+      badgeFg = AppColors.error;
+      decisionLabel = 'Rejected';
+    } else {
+      badgeBg = AppColors.warningSoft;
+      badgeFg = const Color(0xFFB45309);
+      decisionLabel = 'Pending review';
+    }
+
+    final propName = _reqStr(proposed['name']).isNotEmpty
+        ? _reqStr(proposed['name'])
+        : _reqStr(current?['name']);
+    final submitted = _formatReqDate(
+      request['created_at'] ?? request['submitted_at'],
+    );
+    final decisionAt = _formatReqDate(
+      request['decided_at'] ?? request['decision_at'] ?? request['updated_at'],
+    );
+    final reason = _reqStr(request['reason'] ?? request['rejection_reason']);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  propName.isEmpty ? 'Property' : propName,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  statusUpper,
+                  style: TextStyle(
+                    color: badgeFg,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isUpdate ? 'Property update request' : 'New property request',
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
+          ),
+          if (submitted.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Submitted: $submitted',
+              style: const TextStyle(fontSize: 13.5, color: AppColors.text),
+            ),
+          ],
+          if (decisionAt.isNotEmpty && statusUpper != 'PENDING') ...[
+            const SizedBox(height: 2),
+            Text(
+              'Decision: $decisionAt',
+              style: const TextStyle(fontSize: 13.5, color: AppColors.text),
+            ),
+          ],
+          if (current != null) ...[
+            const SizedBox(height: 14),
+            _detailsBox('Original approved details', current),
+          ],
+          const SizedBox(height: 14),
+          _detailsBox(
+            isUpdate ? 'Requested updated details' : 'Submitted property details',
+            proposed,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Authority decision: $decisionLabel',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: badgeFg,
+            ),
+          ),
+          if (reason.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Reason: $reason',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.secondaryText,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _detailsBox(String title, Map<String, dynamic> data) {
+    final lines = [
+      'Property name: ${_dash(data['name'])}',
+      'Type: ${_dash(data['category'])}',
+      'Location: ${_dash(data['location'])}',
+      'District: ${_dash(data['district'])}',
+      'Registration number: ${_dash(data['registration_no'] ?? data['registrationNo'])}',
+      'Total rooms: ${data['room_count'] ?? data['roomCount'] ?? 0}',
+      'Room details: ${_formatRoomsList(data['rooms'])}',
+      'Amenities: ${_formatAmenitiesList(data['amenities'])}',
+      'Restaurants and spas: ${_formatOutletsList(data['outlets'])}',
+      'Banquet halls: ${_formatOutletsList(data['banquet_halls'])}',
+      'Photos: ${_formatPhotosList(data['gallery'])}',
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD5DCE6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final line in lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                line,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.text,
+                  height: 1.35,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _reqStr(dynamic v) => v?.toString().trim() ?? '';
+
+  String _dash(dynamic v) {
+    final s = _reqStr(v);
+    return s.isEmpty ? '—' : s;
+  }
+
+  String _formatReqDate(dynamic raw) {
+    final s = _reqStr(raw);
+    if (s.isEmpty) return '';
+    final dt = DateTime.tryParse(s)?.toLocal();
+    if (dt == null) return s;
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final h = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '$d/$m/${dt.year} $h:$min';
+  }
+
+  String _formatRoomsList(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return 'None';
+    return raw.map((item) {
+      if (item is Map) {
+        final type = _reqStr(item['type']);
+        final count = _reqStr(item['count']);
+        final price = _reqStr(item['price']);
+        return '$type ($count, $price)';
+      }
+      return item.toString();
+    }).join('; ');
+  }
+
+  String _formatAmenitiesList(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return 'None';
+    return raw.map((e) => e.toString()).join(', ');
+  }
+
+  String _formatOutletsList(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return 'None';
+    return raw.map((item) {
+      if (item is Map) {
+        final name = _reqStr(item['name']);
+        final desc = _reqStr(item['description']);
+        return 'name: $name, description: $desc';
+      }
+      return item.toString();
+    }).join('; ');
+  }
+
+  String _formatPhotosList(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return 'None';
+    return '${raw.length} photo(s)';
   }
 
   Widget _emptyState(BuildContext context) {
