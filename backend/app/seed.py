@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .models import (
     Benefit,
-    Document,
     Event,
     GalleryItem,
     Notice,
@@ -20,6 +19,7 @@ from .models import (
     PropertyRoom,
     PropertyStaff,
     User,
+    UserRoleAssignment,
     utcnow,
 )
 from .security import hash_password
@@ -50,6 +50,7 @@ def _property(
         district=DISTRICT,
         registration_no=registration_no,
         room_count=room_count,
+        approval_status="approved",
     )
     prop.rooms = [
         PropertyRoom(type=room_type, count=count, price=price)
@@ -281,15 +282,6 @@ def _seed_users(db: Session, props: dict[str, Property]) -> None:
             "prp_002",
         ),
         (
-            "usr_003",
-            "Saiju T.V.",
-            "9876543212",
-            "saiju@cheraitourism.com",
-            "treasurer",
-            "CTM-TR-003",
-            "prp_003",
-        ),
-        (
             "usr_004",
             "Anoop Kumar",
             "9876543213",
@@ -303,9 +295,9 @@ def _seed_users(db: Session, props: dict[str, Property]) -> None:
             "Rahul Nair",
             "9876543214",
             "rahul@cheraitourism.com",
-            "tech_coordinator",
-            "CTM-TC-005",
-            "prp_005",
+            "system_admin",
+            "CTM-SA-005",
+            None,
         ),
         (
             "usr_006",
@@ -321,45 +313,60 @@ def _seed_users(db: Session, props: dict[str, Property]) -> None:
             "Priya Thomas",
             "9876543216",
             "priya@cheraitourism.com",
-            "representative",
-            "CTM-RP-007",
-            "prp_007",
+            "auditor",
+            "CTM-AU-007",
+            None,
+        ),
+        (
+            "usr_009",
+            "Arjun Menon",
+            "9876543218",
+            "arjun@cheraitourism.com",
+            "applicant",
+            "CTM-AP-009",
+            None,
         ),
     ]
 
     for user_id, name, mobile, email, role, member_id, property_id in demo_users:
-        db.add(
-            User(
-                id=user_id,
-                name=name,
-                mobile=mobile,
-                email=email,
-                role=role,
-                member_id=member_id,
-                property_id=property_id,
-                membership_status="Active",
-                valid_till=valid_till,
-                is_activated=True,
-                password_hash=password,
-            )
+        user = User(
+            id=user_id,
+            name=name,
+            mobile=mobile,
+            email=email,
+            role=role,
+            member_id=member_id,
+            property_id=property_id,
+            membership_status="Active",
+            valid_till=valid_till,
+            is_activated=True,
+            password_hash=password,
         )
+        db.add(user)
+        db.flush()
+        if property_id:
+            prop = db.get(Property, property_id)
+            if prop is not None and prop.user_id is None:
+                prop.user_id = user.id
+        db.add(UserRoleAssignment(user_id=user.id, role=role, assigned_by="system"))
 
     # Pending membership used to exercise the activation flow.
-    db.add(
-        User(
-            id="usr_008",
-            name="Anjali Menon",
-            mobile="9876543217",
-            email="anjali@cheraitourism.com",
-            role="member",
-            member_id="CTM-PD-008",
-            property_id=None,
-            membership_status="Pending Activation",
-            valid_till="",
-            is_activated=False,
-            password_hash=None,
-        )
+    pending = User(
+        id="usr_008",
+        name="Anjali Menon",
+        mobile="9876543217",
+        email="anjali@cheraitourism.com",
+        role="member",
+        member_id="CTM-PD-008",
+        property_id=None,
+        membership_status="Pending Activation",
+        valid_till="",
+        is_activated=False,
+        password_hash=None,
     )
+    db.add(pending)
+    db.flush()
+    db.add(UserRoleAssignment(user_id=pending.id, role="member", assigned_by="system"))
 
 
 def _seed_notices(db: Session) -> None:
@@ -409,7 +416,7 @@ def _seed_notices(db: Session) -> None:
             title="Voice of Cherai - Autumn Edition Released",
             message=(
                 "The latest edition of the Voice of Cherai quarterly tourism "
-                "magazine is now available in the Documents section."
+                "magazine is now available online."
             ),
             category="announcement",
             category_label="Publication",
@@ -482,96 +489,6 @@ def _seed_events(db: Session) -> None:
         ),
     ]
     db.add_all(rows)
-
-
-def _seed_documents(db: Session) -> None:
-    rows = [
-        (
-            "DOC-001",
-            "Voice of Cherai - Autumn Edition 2026",
-            "Quarterly Magazine",
-            "magazines",
-            "8.4 MB PDF",
-            "15 Aug 2026",
-        ),
-        (
-            "DOC-002",
-            "Voice of Cherai - Summer Edition 2026",
-            "Quarterly Magazine",
-            "magazines",
-            "7.2 MB PDF",
-            "10 May 2026",
-        ),
-        (
-            "DOC-003",
-            "Voice of Cherai - Annual Souvenir 2025",
-            "Special Edition",
-            "magazines",
-            "14.1 MB PDF",
-            "20 Dec 2025",
-        ),
-        (
-            "DOC-004",
-            "Kerala CRZ Regulations Update 2026",
-            "Official Notification",
-            "circulars",
-            "2.1 MB PDF",
-            "02 Aug 2026",
-        ),
-        (
-            "DOC-005",
-            "Ernakulam District Tourism Safety Guidelines",
-            "Safety Protocol",
-            "circulars",
-            "1.8 MB PDF",
-            "14 Jun 2026",
-        ),
-        (
-            "DOC-006",
-            "Executive Committee Minutes - July 2026",
-            "Internal Minutes",
-            "minutes",
-            "1.1 MB PDF",
-            "28 Jul 2026",
-        ),
-        (
-            "DOC-007",
-            "Annual General Body Meeting Minutes 2025",
-            "AGM Minutes",
-            "minutes",
-            "3.4 MB PDF",
-            "18 Jun 2025",
-        ),
-        (
-            "DOC-008",
-            "Cherai Tourism Connect Official Constitution & By-Laws",
-            "Legal Governance",
-            "bylaws",
-            "4.5 MB PDF",
-            "01 Jan 2024",
-        ),
-        (
-            "DOC-009",
-            "Member Resort Operations Code of Conduct",
-            "SOP Document",
-            "bylaws",
-            "2.8 MB PDF",
-            "15 Feb 2024",
-        ),
-    ]
-    db.add_all(
-        [
-            Document(
-                id=doc_id,
-                title=title,
-                category=category,
-                group_key=group,
-                file_size=size,
-                date_label=date,
-            )
-            for doc_id, title, category, group, size, date in rows
-        ]
-    )
 
 
 def _seed_benefits(db: Session) -> None:
@@ -676,10 +593,6 @@ def seed_database(db: Session) -> bool:
 
     if _count(db, Event) == 0:
         _seed_events(db)
-        inserted = True
-
-    if _count(db, Document) == 0:
-        _seed_documents(db)
         inserted = True
 
     if _count(db, Benefit) == 0:

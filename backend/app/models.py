@@ -16,6 +16,26 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 
+VALID_ROLES: tuple[str, ...] = (
+    "president",
+    "secretary",
+    "executive_committee",
+    "member",
+    "applicant",
+    "system_admin",
+    "auditor",
+)
+
+ROLE_PRIORITY: tuple[str, ...] = (
+    "president",
+    "secretary",
+    "executive_committee",
+    "auditor",
+    "system_admin",
+    "member",
+    "applicant",
+)
+
 
 def new_id(prefix: str = "") -> str:
     token = uuid.uuid4().hex
@@ -42,6 +62,11 @@ class Property(Base):
     registration_no: Mapped[str] = mapped_column(String(80), default="")
     room_count: Mapped[int] = mapped_column(Integer, default=0)
     gallery: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of image urls
+    approval_status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", index=True
+    )
+    pending_changes: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
+    rejection_reason: Mapped[str] = mapped_column(String(1000), default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
@@ -66,6 +91,28 @@ class Property(Base):
         cascade="all, delete-orphan",
         order_by="PropertyStaff.id",
     )
+
+
+class PropertyRequestHistory(Base):
+    __tablename__ = "property_request_history"
+
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True, default=lambda: new_id("prh_")
+    )
+    property_id: Mapped[str | None] = mapped_column(
+        ForeignKey("properties.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    owner_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    request_type: Mapped[str] = mapped_column(String(20), default="addition")
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    original_details: Mapped[str] = mapped_column(Text, default="{}")
+    requested_details: Mapped[str] = mapped_column(Text, default="{}")
+    decision_reason: Mapped[str] = mapped_column(String(1000), default="")
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class PropertyRoom(Base):
@@ -152,12 +199,53 @@ class User(Base):
     membership_status: Mapped[str] = mapped_column(String(40), default="Active")
     valid_till: Mapped[str] = mapped_column(String(40), default="")
     is_activated: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_suspended: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    suspended_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    suspension_reason: Mapped[str] = mapped_column(String(500), default="")
     avatar_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
 
-    property: Mapped[Property | None] = relationship(foreign_keys=[property_id])
+    property_ref: Mapped[Property | None] = relationship(foreign_keys=[property_id])
+    role_assignments: Mapped[list[UserRoleAssignment]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    @property
+    def roles(self) -> list[str]:
+        assigned = {ra.role for ra in self.role_assignments}
+        if not assigned and self.role in VALID_ROLES:
+            assigned.add(self.role)
+        return [r for r in ROLE_PRIORITY if r in assigned] + sorted(
+            assigned - set(ROLE_PRIORITY)
+        )
+
+
+class UserRoleAssignment(Base):
+    __tablename__ = "user_roles"
+    __table_args__ = (
+        UniqueConstraint("user_id", "role", name="uq_user_role"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True, default=lambda: new_id("uro_")
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    assigned_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    user: Mapped[User] = relationship(back_populates="role_assignments")
 
 
 class Device(Base):
@@ -286,23 +374,6 @@ class EventRegistration(Base):
     )
 
 
-class Document(Base):
-    __tablename__ = "documents"
-
-    id: Mapped[str] = mapped_column(
-        String(64), primary_key=True, default=lambda: new_id("doc_")
-    )
-    title: Mapped[str] = mapped_column(String(240), nullable=False)
-    category: Mapped[str] = mapped_column(String(120), default="")
-    group_key: Mapped[str] = mapped_column(String(40), default="documents")
-    file_size: Mapped[str] = mapped_column(String(40), default="")
-    date_label: Mapped[str] = mapped_column(String(40), default="")
-    file_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow
-    )
-
-
 class Benefit(Base):
     __tablename__ = "benefits"
 
@@ -341,70 +412,10 @@ class MembershipApplication(Base):
     property_name: Mapped[str] = mapped_column(String(160), default="")
     property_address: Mapped[str] = mapped_column(String(300), default="")
     room_count: Mapped[int] = mapped_column(Integer, default=0)
-    documents: Mapped[str] = mapped_column(Text, default="")  # JSON list
-    admission_fee: Mapped[int] = mapped_column(Integer, default=7500)
-    admission_fee_paid: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(30), default="submitted")  # submitted, under_review, provisional, approved, rejected
     reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-
-    id: Mapped[str] = mapped_column(
-        String(64), primary_key=True, default=lambda: new_id("sub_")
-    )
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
-    period: Mapped[str] = mapped_column(String(40), default="")  # e.g. 2026-2027
-    amount: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(20), default="due")  # due, paid, waived, overdue
-    due_date: Mapped[str] = mapped_column(String(40), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class Payment(Base):
-    __tablename__ = "payments"
-
-    id: Mapped[str] = mapped_column(
-        String(64), primary_key=True, default=lambda: new_id("pay_")
-    )
-    subscription_id: Mapped[str | None] = mapped_column(
-        ForeignKey("subscriptions.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
-    amount: Mapped[int] = mapped_column(Integer, default=0)
-    method: Mapped[str] = mapped_column(String(20), default="upi")  # cash, bank, upi
-    reference: Mapped[str] = mapped_column(String(120), default="")
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending, verified, rejected
-    verified_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    receipt_no: Mapped[str] = mapped_column(String(60), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class WaiverRequest(Base):
-    __tablename__ = "waiver_requests"
-
-    id: Mapped[str] = mapped_column(
-        String(64), primary_key=True, default=lambda: new_id("wvr_")
-    )
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
-    reason: Mapped[str] = mapped_column(Text, default="")
-    amount: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(20), default="submitted")  # submitted, under_review, approved, rejected, implemented
-    committee_decision: Mapped[str] = mapped_column(Text, default="")
-    decided_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    implemented_by_president: Mapped[bool] = mapped_column(Boolean, default=False)
-    implemented_by_secretary: Mapped[bool] = mapped_column(Boolean, default=False)
-    recorded_by_treasurer: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Meeting(Base):
@@ -416,6 +427,9 @@ class Meeting(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     agenda: Mapped[str] = mapped_column(Text, default="")
     venue: Mapped[str] = mapped_column(String(200), default="")
+    meeting_mode: Mapped[str] = mapped_column(String(20), default="offline")
+    meeting_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=60)
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_by: Mapped[str] = mapped_column(String(64), nullable=False)
     authorised_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -469,6 +483,27 @@ class AuditLog(Base):
     target_id: Mapped[str] = mapped_column(String(64), default="")
     details: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class RecordAccessGrant(Base):
+    __tablename__ = "record_access_grants"
+
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True, default=lambda: new_id("rag_")
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    record_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    record_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    granted_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    revoked_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ByeLaw(Base):

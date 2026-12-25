@@ -84,11 +84,11 @@ Seeded when `SEED_ON_STARTUP=true`. All active accounts use
 |---|---|---|
 | President | `9876543210` | `CTM-PR-001` |
 | Secretary | `9876543211` | `CTM-SC-002` |
-| Treasurer | `9876543212` | `CTM-TR-003` |
 | Executive Committee | `9876543213` | `CTM-EC-004` |
-| Technology Coordinator | `9876543214` | `CTM-TC-005` |
+| System Administrator | `9876543214` | `CTM-SA-005` |
 | Member | `9876543215` | `CTM-MB-006` |
-| Representative / GM | `9876543216` | `CTM-RP-007` |
+| Auditor / Read-only Reviewer | `9876543216` | `CTM-AU-007` |
+| Applicant | `9876543218` | `CTM-AP-009` |
 | Pending activation | `9876543217` | `CTM-PD-008` |
 
 The pending account has no password. Use **Activate Account** with member ID
@@ -150,6 +150,8 @@ their `exp` claim.
 
 ## Endpoints
 
+President and Secretary accounts have full access to all backend features, including endpoints otherwise limited to system administrators or other roles.
+
 All endpoints return JSON. Content and write endpoints require a bearer token.
 
 | Method | Path | Auth | Description |
@@ -165,15 +167,45 @@ All endpoints return JSON. Content and write endpoints require a bearer token.
 | POST | `/auth/activate` | — | Request an activation OTP. |
 | POST | `/auth/activate/verify` | — | Activate + sign in. |
 | GET | `/notices` | Bearer | Notice feed. |
+| POST | `/notices` | President/Secretary | Publish an announcement or circular. |
 | GET | `/events` | Bearer | Upcoming and past events. |
+| POST | `/meetings` | President/Secretary | Create an online or offline meeting with date, time, location, optional link, agenda, and duration. |
+| POST | `/events` | President/Secretary | Create an event. |
 | POST | `/events/{id}/registrations` | Bearer | Register delegates for an event. |
-| GET | `/documents` | Bearer | Magazines, circulars, minutes, by-laws. |
 | GET | `/benefits` | Bearer | Member benefit offers. |
 | GET | `/directory` | Bearer | Activated member directory. |
 | GET | `/property` | Bearer | The signed-in member's property. |
 | POST | `/property` | Bearer | Update property name and room count. |
+| GET | `/properties` | Bearer | The signed-in owner's property records and approval status. |
+| GET | `/properties/requests` | Owner | The signed-in owner's property addition and update request history, including authority decisions and before/after details. |
+| POST | `/properties` | Bearer | Submit a property for approval. |
+| POST | `/properties/{id}` | Bearer | Submit owner changes for approval. |
+| POST | `/properties/{id}/gallery` | Owner | Add property photos for review. |
+| GET | `/admin/properties` | President/Secretary | Search, filter, sort, and review property records with owner contacts. |
+| GET | `/admin/properties/{id}` | President/Secretary | View property and owner details. |
+| POST | `/admin/properties/{id}/approve` | President/Secretary | Approve a property or pending changes. |
+| POST | `/admin/properties/{id}/reject` | President/Secretary | Reject a property or pending changes. |
 | GET | `/gallery` | Bearer | Gallery images. |
+| GET | `/support/tickets` | President/Secretary | View help-desk requests with requester details. |
 | POST | `/support/tickets` | Bearer | Create a help-desk ticket. |
+
+Create a meeting with `POST /meetings` using a JSON body such as:
+
+```json
+{
+  "title": "Monthly Association Meeting",
+  "mode": "offline",
+  "date": "2027-01-10",
+  "time": "10:00",
+  "location": "Cherai Community Hall",
+  "agenda": "Budget review and upcoming events",
+  "link": null,
+  "duration_minutes": 90
+}
+```
+
+Offline meetings require a location. The meeting link is optional and can be
+provided for either mode.
 
 List responses use the envelope `{ "data": [ ... ] }`, which the Flutter
 `ContentService` accepts. Registration and ticket creation return `201`;

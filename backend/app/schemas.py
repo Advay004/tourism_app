@@ -1,6 +1,17 @@
+from datetime import date, datetime, time
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
-
+RoleName = Literal[
+    "president",
+    "secretary",
+    "executive_committee",
+    "member",
+    "applicant",
+    "system_admin",
+    "auditor",
+]
 class LoginRequest(BaseModel):
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     password: str = Field(min_length=1, max_length=200)
@@ -45,6 +56,39 @@ class EventRegistrationRequest(BaseModel):
     delegates: int = Field(default=1, ge=1, le=10)
 
 
+NoticeCategory = Literal["announcement", "circular"]
+
+
+class NoticeCreateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    message: str = Field(default="", max_length=10000)
+    category: NoticeCategory
+    category_label: str = Field(default="", max_length=60)
+    attachment_name: str | None = Field(default=None, max_length=200)
+    attachment_url: str | None = Field(default=None, max_length=400)
+
+
+class EventCreateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    date: str = Field(default="", max_length=40)
+    time: str = Field(default="", max_length=80)
+    venue: str = Field(default="", max_length=200)
+    category: str = Field(default="", max_length=60)
+    seats_left: int = Field(default=0, ge=-1)
+    description: str = Field(default="", max_length=10000)
+
+
+class MeetingCreateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    mode: Literal["online", "offline"] = "offline"
+    date: date
+    time: time
+    location: str = Field(default="", max_length=200)
+    agenda: str = Field(default="", max_length=10000)
+    link: str | None = Field(default=None, max_length=500)
+    duration_minutes: int = Field(default=60, ge=1, le=1440)
+
+
 class SupportTicketRequest(BaseModel):
     category: str = Field(min_length=1, max_length=80)
     subject: str = Field(min_length=1, max_length=200)
@@ -65,15 +109,15 @@ class PropertyCreateRequest(BaseModel):
     gallery: list[str] = Field(default_factory=list)
 
 
+class PropertyReviewRequest(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
 class AdminMemberCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     email: str = Field(default="", max_length=160)
     member_id: str = Field(min_length=1, max_length=40)
-    role: str = Field(default="member", max_length=40)
-    property_name: str = Field(default="", max_length=160)
-    membership_status: str = Field(default="Pending Activation", max_length=40)
-    valid_till: str = Field(default="", max_length=40)
 
 
 class AdminMemberUpdateRequest(BaseModel):
@@ -81,34 +125,39 @@ class AdminMemberUpdateRequest(BaseModel):
     mobile: str | None = Field(default=None, pattern=r"^[0-9]{10}$")
     email: str | None = Field(default=None, max_length=160)
     member_id: str | None = Field(default=None, min_length=1, max_length=40)
-    role: str | None = Field(default=None, max_length=40)
     property_name: str | None = Field(default=None, max_length=160)
     membership_status: str | None = Field(default=None, max_length=40)
-    valid_till: str | None = Field(default=None, max_length=40)
 
 
-class PaymentCreateRequest(BaseModel):
-    subscription_id: str | None = None
-    amount: int = Field(ge=0)
-    method: str = Field(default="upi", max_length=20)
-    reference: str = Field(default="", max_length=120)
+class RoleAssignRequest(BaseModel):
+    role: RoleName
+    remarks: str = Field(default="", max_length=500)
 
 
-class SubscriptionCreateRequest(BaseModel):
+class AccountSuspendRequest(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+class AccountReactivateRequest(BaseModel):
+    remarks: str = Field(default="", max_length=500)
+
+
+RecordType = Literal[
+    "application",
+    "audit_log",
+    "incident",
+    "meeting",
+    "member",
+    "property",
+]
+
+
+class RecordAccessGrantRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=64)
-    period: str = Field(min_length=1, max_length=40)
-    amount: int = Field(ge=0)
-    due_date: str = Field(default="", max_length=40)
-
-
-class WaiverCreateRequest(BaseModel):
-    reason: str = Field(min_length=1, max_length=2000)
-    amount: int = Field(default=0, ge=0)
-
-
-class WaiverDecisionRequest(BaseModel):
-    decision: str = Field(pattern=r"^(approved|rejected)$")
-    decision_note: str = Field(default="", max_length=2000)
+    record_type: RecordType
+    record_id: str = Field(min_length=1, max_length=64)
+    reason: str = Field(min_length=1, max_length=500)
+    expires_at: datetime
 
 
 class ApplicationCreateRequest(BaseModel):

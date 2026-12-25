@@ -8,7 +8,6 @@ def test_content_requires_authentication(client):
     for path in (
         "/notices",
         "/events",
-        "/documents",
         "/benefits",
         "/directory",
         "/gallery",
@@ -144,7 +143,7 @@ def test_resend_otp_rotates_the_code(client):
 
 
 def test_logout_revokes_the_session(client, login_headers):
-    headers = login_headers(mobile="9876543212", device_id="dev_logout")
+    headers = login_headers(mobile="9876543215", device_id="dev_logout")
 
     assert client.get("/auth/me", headers=headers).status_code == 200
 

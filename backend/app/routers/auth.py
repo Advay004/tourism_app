@@ -100,6 +100,14 @@ def _auth_payload(db: Session, user: User, device_id: str) -> dict:
     return {"token": token, "token_type": "bearer", "user": user_to_dict(user)}
 
 
+def _ensure_not_suspended(user: User) -> None:
+    if user.is_suspended:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been suspended. Please contact the administrator.",
+        )
+
+
 def _otp_response(code: str, message: str) -> dict:
     return {"message": message, "requires_otp": True, **otp_debug_payload(code)}
 
@@ -113,6 +121,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=INVALID_CREDENTIALS,
         )
+
+    _ensure_not_suspended(user)
 
     if not user.is_activated or not user.password_hash:
         raise HTTPException(
@@ -145,6 +155,8 @@ def verify_login_otp(
             detail="No account found for this mobile number.",
         )
 
+    _ensure_not_suspended(user)
+
     ok, message = verify_otp(db, payload.mobile, PURPOSE_LOGIN, payload.otp)
     if not ok:
         raise HTTPException(
@@ -165,6 +177,8 @@ def resend_otp(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No account found for this mobile number.",
         )
+
+    _ensure_not_suspended(user)
 
     code = issue_otp(db, user.mobile, PURPOSE_LOGIN)
     return _otp_response(code, "A new OTP has been sent to your mobile.")
@@ -217,6 +231,8 @@ def forgot_password(
             detail="No account found for this mobile number.",
         )
 
+    _ensure_not_suspended(user)
+
     code = issue_otp(db, user.mobile, PURPOSE_RESET)
     return _otp_response(code, "A password reset OTP has been sent.")
 
@@ -232,6 +248,8 @@ def reset_password(
             detail="No account found for this mobile number.",
         )
 
+    _ensure_not_suspended(user)
+
     ok, message = verify_otp(db, payload.mobile, PURPOSE_RESET, payload.otp)
     if not ok:
         raise HTTPException(
@@ -239,7 +257,6 @@ def reset_password(
         )
 
     user.password_hash = hash_password(payload.password)
-    user.is_activated = True
 
     # Sign out every existing session after a password change.
     now = utcnow()
@@ -269,6 +286,8 @@ def _pending_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No membership matches this mobile number and member ID.",
         )
+
+    _ensure_not_suspended(user)
 
     if user.is_activated and user.password_hash:
         raise HTTPException(

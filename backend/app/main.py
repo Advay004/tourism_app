@@ -7,12 +7,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from . import models  # noqa: F401  (register all tables on Base.metadata)
 from .config import settings
 from .database import Base, SessionLocal, engine
-from .routers import actions, admin, applications, audit, auth, byelaws, content, finance, meetings, reports, safety
+from .routers import actions, admin, applications, audit, auth, byelaws, content, meetings, reports, safety
 from .seed import seed_database
 
 logging.basicConfig(
@@ -22,10 +22,48 @@ logging.basicConfig(
 logger = logging.getLogger("cherai.api")
 
 
+def _ensure_meeting_detail_columns() -> None:
+    """Add meeting detail fields to databases created by earlier app versions."""
+    columns = {
+        column["name"] for column in inspect(engine).get_columns("meetings")
+    }
+    additions = {
+        "meeting_mode": "VARCHAR(20) NOT NULL DEFAULT 'offline'",
+        "meeting_link": "VARCHAR(500)",
+        "duration_minutes": "INTEGER NOT NULL DEFAULT 60",
+    }
+    with engine.begin() as connection:
+        for name, definition in additions.items():
+            if name not in columns:
+                connection.execute(
+                    text(f"ALTER TABLE meetings ADD COLUMN {name} {definition}")
+                )
+
+
+def _ensure_property_review_columns() -> None:
+    """Keep existing property rows visible while enabling approval workflow."""
+    columns = {
+        column["name"] for column in inspect(engine).get_columns("properties")
+    }
+    additions = {
+        "approval_status": "VARCHAR(20) NOT NULL DEFAULT 'approved'",
+        "pending_changes": "TEXT NOT NULL DEFAULT '{}'",
+        "rejection_reason": "VARCHAR(1000) NOT NULL DEFAULT ''",
+    }
+    with engine.begin() as connection:
+        for name, definition in additions.items():
+            if name not in columns:
+                connection.execute(
+                    text(f"ALTER TABLE properties ADD COLUMN {name} {definition}")
+                )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.auto_create_tables:
         Base.metadata.create_all(bind=engine)
+        _ensure_meeting_detail_columns()
+        _ensure_property_review_columns()
         logger.info("Database tables ensured.")
 
     if settings.seed_on_startup:
@@ -71,7 +109,6 @@ app.include_router(auth.router)
 app.include_router(content.router)
 app.include_router(actions.router)
 app.include_router(admin.router)
-app.include_router(finance.router)
 app.include_router(meetings.router)
 app.include_router(applications.router)
 app.include_router(safety.router)
