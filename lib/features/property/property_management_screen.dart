@@ -49,12 +49,27 @@ class _PropertyManagementScreenState
   Future<List<Map<String, dynamic>>> _loadRequests() async {
     if (!ApiConfig.isConfigured) return const [];
     final token = await StorageService.getAuthToken();
-    final response = await ApiService().get('/property-requests', token: token);
+    final response = await ApiService().get(
+      '/admin/properties?approval_status=needs_review',
+      token: token,
+    );
     final data = response['data'];
     if (data is! List) return const [];
     return data
         .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
+        .map((item) {
+          final property = Map<String, dynamic>.from(item);
+          final pending = property['pending_changes'];
+          final hasPendingChanges = pending is Map && pending.isNotEmpty;
+          return <String, dynamic>{
+            ...property,
+            'proposed_property': hasPendingChanges ? pending : property,
+            'current_property': hasPendingChanges ? property : null,
+            'owner_name': (property['owner'] as Map?)?['name'] ?? '',
+            'owner_phone': (property['owner'] as Map?)?['phone'] ?? '',
+            'owner_email': (property['owner'] as Map?)?['email'] ?? '',
+          };
+        })
         .toList();
   }
 
@@ -103,7 +118,7 @@ class _PropertyManagementScreenState
       final id = _mapText(request, 'id');
       if (id.isEmpty) throw const ApiException('This request has no ID.');
       await ApiService().post(
-        '/property-requests/$id/${approve ? 'approve' : 'reject'}',
+        '/admin/properties/$id/${approve ? 'approve' : 'reject'}',
         body: approve ? const {} : {'reason': reason.text.trim()},
         token: token,
       );
@@ -275,11 +290,13 @@ class _PropertyManagementScreenState
       );
 
   Widget _requestCard(Map<String, dynamic> request) {
-    final proposed = request['proposed_property'] is Map
-        ? Map<String, dynamic>.from(request['proposed_property'] as Map)
+    final proposedRaw = request['proposed_property'] ?? request['pending_changes'];
+    final currentRaw = request['current_property'];
+    final proposed = proposedRaw is Map
+        ? Map<String, dynamic>.from(proposedRaw)
         : request;
-    final current = request['current_property'] is Map
-        ? Map<String, dynamic>.from(request['current_property'] as Map)
+    final current = currentRaw is Map && currentRaw.isNotEmpty
+        ? Map<String, dynamic>.from(currentRaw)
         : null;
     final isUpdate = current != null;
     final owner = _mapText(request, 'owner_name').isNotEmpty

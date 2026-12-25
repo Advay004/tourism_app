@@ -3,10 +3,11 @@ from collections.abc import Callable
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import AuthSession, User
+from .models import AuthSession, RecordAccessGrant, User, utcnow
 from .security import decode_access_token
 from .timeutils import is_expired
 
@@ -48,6 +49,12 @@ def get_current_session(
     if user is None or not user.is_activated:
         raise _UNAUTHORIZED
 
+    if user.is_suspended:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been suspended. Please contact the administrator.",
+        )
+
     return user, session
 
 
@@ -57,11 +64,42 @@ def get_current_user(
     return current[0]
 
 
+def get_user_roles(user: User) -> set[str]:
+    return set(user.roles)
+
+
+def user_has_any_role(user: User, *roles: str) -> bool:
+    user_roles = get_user_roles(user)
+    # President and secretary are association-wide administrators. Treat either
+    # role as satisfying every feature-level role check.
+    if user_roles & {"president", "secretary"}:
+        return True
+    return bool(user_roles & set(roles))
+
+
+def active_record_ids(db: Session, user: User, record_type: str) -> set[str]:
+    rows = db.scalars(
+        select(RecordAccessGrant.record_id).where(
+            RecordAccessGrant.user_id == user.id,
+            RecordAccessGrant.record_type == record_type,
+            RecordAccessGrant.revoked_at.is_(None),
+            RecordAccessGrant.expires_at > utcnow(),
+        )
+    ).all()
+    return set(rows)
+
+
+def has_record_access(
+    db: Session, user: User, record_type: str, record_id: str
+) -> bool:
+    return record_id in active_record_ids(db, user, record_type)
+
+
 def require_roles(*roles: str) -> Callable[..., User]:
     allowed = set(roles)
 
     def dependency(user: User = Depends(get_current_user)) -> User:
-        if user.role not in allowed:
+        if not user_has_any_role(user, *allowed):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Your role does not allow this action.",
@@ -75,5 +113,9 @@ __all__ = [
     "bearer_scheme",
     "get_current_session",
     "get_current_user",
+    "get_user_roles",
+    "active_record_ids",
+    "has_record_access",
     "require_roles",
+    "user_has_any_role",
 ]

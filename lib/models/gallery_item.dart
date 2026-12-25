@@ -1,3 +1,5 @@
+import '../core/config/api_config.dart';
+
 class GalleryItem {
   final String id;
   final String title;
@@ -14,12 +16,22 @@ class GalleryItem {
   });
 
   factory GalleryItem.fromJson(Map<String, dynamic> json) {
+    final rawImageUrl =
+        json['image_url']?.toString() ?? json['url']?.toString();
     return GalleryItem(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       category: json['category']?.toString() ?? 'Gallery',
-      imageUrl: json['image_url']?.toString() ?? json['url']?.toString(),
+      imageUrl: _resolveImageUrl(rawImageUrl),
     );
+  }
+
+  static String? _resolveImageUrl(String? rawUrl) {
+    final value = rawUrl?.trim() ?? '';
+    if (value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.hasScheme || !ApiConfig.isConfigured) return value;
+    return Uri.parse(ApiConfig.baseUrl).resolve(value).toString();
   }
 
   static const List<GalleryItem> demoItems = [

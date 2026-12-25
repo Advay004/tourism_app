@@ -16,7 +16,6 @@ class _AdminScreenState extends State<AdminScreen> {
   final _api = ApiService();
 
   List<AdminMember> _members = const [];
-  List<String> _properties = const [];
   bool _loading = true;
   String? _error;
 
@@ -36,19 +35,11 @@ class _AdminScreenState extends State<AdminScreen> {
     try {
       final token = await _token();
       final membersRes = await _api.get('/admin/members', token: token);
-      final propsRes = await _api.get('/admin/properties', token: token);
       final membersRaw = membersRes['data'];
-      final propsRaw = propsRes['data'];
       setState(() {
         _members = (membersRaw is List)
             ? membersRaw
                 .map((e) => AdminMember.fromJson(Map<String, dynamic>.from(e)))
-                .toList()
-            : const [];
-        _properties = (propsRaw is List)
-            ? propsRaw
-                .map((e) => (e is Map ? e['name'] : null)?.toString() ?? '')
-                .where((s) => s.isNotEmpty)
                 .toList()
             : const [];
       });
@@ -66,22 +57,6 @@ class _AdminScreenState extends State<AdminScreen> {
     final mobileCtrl = TextEditingController(text: existing?.mobile ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
     final memberCtrl = TextEditingController(text: existing?.memberId ?? '');
-    final statusCtrl =
-        TextEditingController(text: existing?.membershipStatus ?? 'Pending Activation');
-    final validCtrl = TextEditingController(text: existing?.validTill ?? '');
-    String role = existing?.role ?? 'member';
-    String property = existing?.propertyName ?? '';
-
-    final roles = const [
-      'president',
-      'secretary',
-      'treasurer',
-      'executive_committee',
-      'tech_coordinator',
-      'member',
-      'representative',
-    ];
-
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -108,31 +83,6 @@ class _AdminScreenState extends State<AdminScreen> {
                   controller: memberCtrl,
                   decoration: const InputDecoration(labelText: 'Membership Number'),
                 ),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  decoration: const InputDecoration(labelText: 'Role'),
-                  items: roles
-                      .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                      .toList(),
-                  onChanged: (v) => setDialogState(() => role = v ?? role),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: _properties.contains(property) ? property : null,
-                  decoration: const InputDecoration(labelText: 'Property'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('— None —')),
-                    ..._properties.map((p) => DropdownMenuItem(value: p, child: Text(p))),
-                  ],
-                  onChanged: (v) => setDialogState(() => property = v ?? ''),
-                ),
-                TextField(
-                  controller: statusCtrl,
-                  decoration: const InputDecoration(labelText: 'Membership Status'),
-                ),
-                TextField(
-                  controller: validCtrl,
-                  decoration: const InputDecoration(labelText: 'Valid Till'),
-                ),
               ],
             ),
           ),
@@ -157,10 +107,6 @@ class _AdminScreenState extends State<AdminScreen> {
       'mobile': mobileCtrl.text.trim(),
       'email': emailCtrl.text.trim(),
       'member_id': memberCtrl.text.trim(),
-      'role': role,
-      'property_name': property,
-      'membership_status': statusCtrl.text.trim(),
-      'valid_till': validCtrl.text.trim(),
     };
 
     try {

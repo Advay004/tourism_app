@@ -43,7 +43,7 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen>
   Future<List<Map<String, dynamic>>> _loadRequests() async {
     if (!ApiConfig.isConfigured) return const [];
     final token = await StorageService.getAuthToken();
-    final response = await ApiService().get('/property-requests', token: token);
+    final response = await ApiService().get('/properties/requests', token: token);
     final data = response['data'];
     if (data is! List) return const [];
     return data
@@ -577,11 +577,13 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen>
   }
 
   Widget _historyCard(Map<String, dynamic> request) {
-    final proposed = request['proposed_property'] is Map
-        ? Map<String, dynamic>.from(request['proposed_property'] as Map)
+    final proposedRaw = request['requested_details'] ?? request['proposed_property'];
+    final currentRaw = request['original_details'] ?? request['current_property'];
+    final proposed = proposedRaw is Map
+        ? Map<String, dynamic>.from(proposedRaw)
         : request;
-    final current = request['current_property'] is Map
-        ? Map<String, dynamic>.from(request['current_property'] as Map)
+    final current = currentRaw is Map && currentRaw.isNotEmpty
+        ? Map<String, dynamic>.from(currentRaw)
         : null;
     final isUpdate = current != null;
 
@@ -1017,9 +1019,15 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen>
                     .map(
                       (url) => ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: url.startsWith('http')
+                        child: url.startsWith('http') ||
+                                (ApiConfig.isConfigured &&
+                                    url.startsWith('/uploads/'))
                             ? Image.network(
-                                url,
+                                url.startsWith('http')
+                                    ? url
+                                    : Uri.parse(ApiConfig.baseUrl)
+                                        .resolve(url)
+                                        .toString(),
                                 width: 96,
                                 height: 96,
                                 fit: BoxFit.cover,

@@ -26,7 +26,7 @@ def create_byelaw(
     content: str,
     version: str = "1.0",
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("secretary")),
+    _: User = Depends(require_roles("president", "secretary")),
 ) -> dict:
     b = ByeLaw(title=title.strip(), content=content.strip(), version=version.strip())
     db.add(b)
