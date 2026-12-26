@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/utils/navigation_utils.dart';
+import '../../core/utils/password_validator.dart';
 import '../../core/widgets/app_button.dart';
 
 class ActivateAccountScreen extends ConsumerStatefulWidget {
@@ -93,8 +94,9 @@ class _ActivateAccountScreenState extends ConsumerState<ActivateAccountScreen> {
       return;
     }
 
-    if (password.length < 6) {
-      _showError('Password must be at least 6 characters.');
+    final passwordError = PasswordValidator.validate(password);
+    if (passwordError != null) {
+      _showError(passwordError);
       return;
     }
 
@@ -210,6 +212,8 @@ class _ActivateAccountScreenState extends ConsumerState<ActivateAccountScreen> {
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'Create Password',
+                    helperText: PasswordValidator.requirementsSummary,
+                    helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(

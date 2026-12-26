@@ -195,6 +195,7 @@ def directory_user_to_dict(user: User) -> dict:
         "role": ROLE_LABELS.get(primary, primary),
         "role_key": primary,
         "property_name": prop.name if prop else "",
+        "mobile": user.mobile if primary in {"president", "secretary"} else "",
     }
 
 

@@ -94,25 +94,11 @@ const _helpAction = DashboardAction(
   route: '/help-desk',
 );
 
-const _directoryAction = DashboardAction(
-  icon: Icons.import_contacts_rounded,
-  label: 'Directory',
-  color: Color(0xFF22A447),
-  route: '/directory',
-);
-
 const _committeeAction = DashboardAction(
   icon: Icons.groups_rounded,
   label: 'Committee',
   color: Color(0xFF3949AB),
   route: '/committee',
-);
-
-const _settingsAction = DashboardAction(
-  icon: Icons.settings_rounded,
-  label: 'Settings',
-  color: Color(0xFF455A64),
-  route: '/settings',
 );
 
 // Per-role dashboards --------------------------------------------------------
@@ -127,10 +113,8 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         badgeIcon: Icons.workspace_premium_rounded,
         actions: [
           _committeeAction,
-          _directoryAction,
           _noticesAction,
           _eventsAction,
-          _settingsAction,
           _propertyAction,
           _belongAction,
           _helpAction,
@@ -142,12 +126,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             description: 'Review office bearers and executive committee members.',
             route: '/committee',
           ),
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Member Directory',
-            description: 'Look up member properties and contact details.',
-            route: '/directory',
-          ),
         ],
       );
 
@@ -158,22 +136,14 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         accent: Color(0xFF00897B),
         badgeIcon: Icons.assignment_ind_rounded,
         actions: [
-          _directoryAction,
+          _committeeAction,
           _noticesAction,
           _eventsAction,
-          _settingsAction,
-          _committeeAction,
           _propertyAction,
           _belongAction,
           _helpAction,
         ],
         tools: [
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Member Records',
-            description: 'Maintain the member register and contact details.',
-            route: '/directory',
-          ),
           RoleTool(
             icon: Icons.event_note_rounded,
             title: 'Meeting Coordination',
@@ -190,22 +160,14 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         accent: Color(0xFF22A447),
         badgeIcon: Icons.account_balance_rounded,
         actions: [
-          _directoryAction,
-          _settingsAction,
+          _committeeAction,
           _noticesAction,
           _eventsAction,
-          _committeeAction,
           _propertyAction,
           _belongAction,
           _helpAction,
         ],
         tools: [
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Membership Register',
-            description: 'Review active members and membership validity.',
-            route: '/directory',
-          ),
           RoleTool(
             icon: Icons.groups_rounded,
             title: 'Committee Contacts',
@@ -225,8 +187,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
           _committeeAction,
           _eventsAction,
           _noticesAction,
-          _settingsAction,
-          _directoryAction,
           _belongAction,
           _helpAction,
         ],
@@ -243,12 +203,6 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             description: 'Review and plan upcoming association events.',
             tabIndex: 1,
           ),
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Member Directory',
-            description: 'Find member properties and contact details.',
-            route: '/directory',
-          ),
         ],
       );
 
@@ -259,28 +213,14 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         accent: Color(0xFF00838F),
         badgeIcon: Icons.memory_rounded,
         actions: [
-          _settingsAction,
-          _directoryAction,
+          _committeeAction,
           _noticesAction,
           _eventsAction,
           _helpAction,
           _propertyAction,
           _belongAction,
         ],
-        tools: [
-          RoleTool(
-            icon: Icons.settings_rounded,
-            title: 'App Settings',
-            description: 'Configure notifications, security and preferences.',
-            route: '/settings',
-          ),
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Member Directory',
-            description: 'Support members with account and access issues.',
-            route: '/directory',
-          ),
-        ],
+        tools: [],
       );
 
     case UserRole.member:
@@ -292,10 +232,9 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _propertyAction,
           _belongAction,
+          _committeeAction,
           _noticesAction,
           _eventsAction,
-          _settingsAction,
-          _directoryAction,
           _helpAction,
         ],
         tools: [
@@ -317,10 +256,9 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _propertyAction,
           _belongAction,
+          _committeeAction,
           _eventsAction,
           _noticesAction,
-          _settingsAction,
-          _directoryAction,
           _helpAction,
         ],
         tools: [
@@ -330,15 +268,9 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
             description: 'Review property details, rooms and allocation.',
             route: '/property',
           ),
-          RoleTool(
-            icon: Icons.import_contacts_rounded,
-            title: 'Member Directory',
-            description: 'Connect with other member properties.',
-            route: '/directory',
-          ),
         ],
       );
-  case UserRole.applicant:
+    case UserRole.applicant:
       return const RoleDashboardConfig(
         headline: 'Applicant Dashboard',
         summary: 'Track your membership application and next steps.',
@@ -347,20 +279,12 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _propertyAction,
           _belongAction,
+          _committeeAction,
           _eventsAction,
           _noticesAction,
-          _settingsAction,
-          _directoryAction,
           _helpAction,
         ],
-        tools: [
-          RoleTool(
-            icon: Icons.note_add_rounded,
-            title: 'My Application',
-            description: 'Track your membership application status.',
-            route: '/applications',
-          ),
-        ],
+        tools: [],
       );
     case UserRole.systemAdmin:
       return const RoleDashboardConfig(
@@ -371,20 +295,12 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _propertyAction,
           _belongAction,
+          _committeeAction,
           _eventsAction,
           _noticesAction,
-          _settingsAction,
-          _directoryAction,
           _helpAction,
         ],
-        tools: [
-          RoleTool(
-            icon: Icons.admin_panel_settings_rounded,
-            title: 'Member Admin',
-            description: 'Manage members and access.',
-            route: '/admin',
-          ),
-        ],
+        tools: [],
       );
     case UserRole.auditor:
       return const RoleDashboardConfig(
@@ -395,10 +311,9 @@ RoleDashboardConfig roleDashboardFor(UserRole role) {
         actions: [
           _propertyAction,
           _belongAction,
+          _committeeAction,
           _eventsAction,
           _noticesAction,
-          _settingsAction,
-          _directoryAction,
           _helpAction,
         ],
         tools: [

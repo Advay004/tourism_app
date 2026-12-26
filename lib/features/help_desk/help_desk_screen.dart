@@ -90,6 +90,13 @@ class _HelpDeskScreenState extends ConsumerState<HelpDeskScreen> {
         leading: const SafeBackButton(color: Colors.white),
         title: Text(l10n.tr('help.title')),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'My Support Tickets',
+            onPressed: () => AppNavigation.push(context, '/help-desk-requests'),
+            icon: const Icon(Icons.receipt_long_rounded, color: Colors.white),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
