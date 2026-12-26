@@ -8,18 +8,10 @@ class RoutePermissions {
 
   static const Map<String, Set<UserRole>> _restricted = {
     '/property-management': {UserRole.president, UserRole.secretary},
-    '/help-desk-requests': {UserRole.president, UserRole.secretary},
-    '/committee': {
-      UserRole.president,
-      UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.executiveCommittee,
-    },
+    '/directory': {},
     '/admin': {
       UserRole.president,
       UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.techCoordinator,
     },
     '/waivers': {
       UserRole.president,
@@ -29,20 +21,8 @@ class RoutePermissions {
       UserRole.member,
       UserRole.representative,
     },
-    '/meetings': {
-      UserRole.president,
-      UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.executiveCommittee,
-      UserRole.member,
-      UserRole.representative,
-    },
-    '/applications': {
-      UserRole.president,
-      UserRole.secretary,
-      UserRole.executiveCommittee,
-      UserRole.applicant,
-    },
+    '/meetings': {},
+    '/applications': {},
     '/reports': {
       UserRole.president,
       UserRole.secretary,

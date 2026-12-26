@@ -240,7 +240,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                         const AppLogo(
                           width: 190,
-                          assetPath: AppAssets.loginLogo,
+                          assetPath: AppAssets.logo,
                         ),
 
                         const SizedBox(height: 8),

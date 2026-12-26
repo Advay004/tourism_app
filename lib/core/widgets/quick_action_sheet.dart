@@ -83,17 +83,6 @@ class QuickActionSheet extends ConsumerWidget {
           ],
           _actionItem(
             context: context,
-            icon: Icons.import_contacts_rounded,
-            color: AppColors.success,
-            title: 'Member Directory',
-            subtitle: 'Find member properties and contact details',
-            onTap: () {
-              AppNavigation.pop(context);
-              AppNavigation.push(context, '/directory');
-            },
-          ),
-          _actionItem(
-            context: context,
             icon: Icons.event_available_rounded,
             color: AppColors.primary,
             title: 'Register for Event',

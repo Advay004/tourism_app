@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/role_dashboard.dart';
 import '../../core/config/route_permissions.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
@@ -16,87 +17,91 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider);
+    final dashboard = roleDashboardFor(user.role);
+    final homeRoutes = <String>{
+      for (final a in dashboard.actions)
+        if (a.route != null) a.route!,
+      for (final t in dashboard.tools)
+        if (t.route != null) t.route!,
+    };
+    final homeTabs = <int>{
+      for (final a in dashboard.actions)
+        if (a.tabIndex != null) a.tabIndex!,
+      for (final t in dashboard.tools)
+        if (t.tabIndex != null) t.tabIndex!,
+    };
 
     final menuItems = <_MoreMenuItem>[
-      _MoreMenuItem(
-        icon: Icons.campaign_rounded,
-        title: l10n.tr('nav.notices'),
-        color: const Color(0xFF0A4EB8),
-        onTap: () => AppNavigation.changeTab(ref, 3),
-      ),
-      _MoreMenuItem(
-        icon: Icons.support_agent_rounded,
-        title: 'Help Desk',
-        color: const Color(0xFF1565C0),
-        onTap: () => AppNavigation.push(context, '/help-desk'),
-      ),
-      if (user.role == UserRole.president || user.role == UserRole.secretary)
+      if (!homeTabs.contains(3))
+        _MoreMenuItem(
+          icon: Icons.campaign_rounded,
+          title: l10n.tr('nav.notices'),
+          color: const Color(0xFF0A4EB8),
+          onTap: () => AppNavigation.changeTab(ref, 3),
+        ),
+      if (!homeRoutes.contains('/help-desk'))
+        _MoreMenuItem(
+          icon: Icons.support_agent_rounded,
+          title: 'Help Desk',
+          color: const Color(0xFF1565C0),
+          onTap: () => AppNavigation.push(context, '/help-desk'),
+        ),
+      if ((user.role == UserRole.president ||
+              user.role == UserRole.secretary) &&
+          !homeRoutes.contains('/property-management'))
         _MoreMenuItem(
           icon: Icons.apartment_rounded,
           title: 'Property Management',
           color: const Color(0xFF00897B),
           onTap: () => AppNavigation.push(context, '/property-management'),
         ),
-      if (user.role == UserRole.president || user.role == UserRole.secretary)
+      if (!homeRoutes.contains('/help-desk-requests'))
         _MoreMenuItem(
           icon: Icons.inbox_rounded,
-          title: 'Help Desk Requests',
+          title: (user.role == UserRole.president ||
+                  user.role == UserRole.secretary)
+              ? 'Help Desk Requests'
+              : 'My Support Tickets',
           color: const Color(0xFF1565C0),
           onTap: () => AppNavigation.push(context, '/help-desk-requests'),
         ),
-      _MoreMenuItem(
-        icon: Icons.contacts_rounded,
-        title: 'Directory',
-        color: const Color(0xFF7B42F6),
-        onTap: () => AppNavigation.push(context, '/directory'),
-      ),
       _MoreMenuItem(
         icon: Icons.person_rounded,
         title: l10n.tr('more.profile'),
         color: const Color(0xFF0284C7),
         onTap: () => AppNavigation.push(context, '/profile'),
       ),
-      if (RoutePermissions.canAccess(user.role, '/committee'))
+      if (RoutePermissions.canAccess(user.role, '/committee') &&
+          !homeRoutes.contains('/committee'))
         _MoreMenuItem(
           icon: Icons.contact_phone_rounded,
           title: l10n.tr('more.contacts'),
           color: const Color(0xFF1FA958),
           onTap: () => AppNavigation.push(context, '/committee'),
         ),
-      _MoreMenuItem(
-        icon: Icons.collections_rounded,
-        title: l10n.tr('more.gallery'),
-        color: const Color(0xFFE65100),
-        onTap: () => AppNavigation.push(context, '/gallery'),
-      ),
+      if (!homeRoutes.contains('/gallery'))
+        _MoreMenuItem(
+          icon: Icons.collections_rounded,
+          title: l10n.tr('more.gallery'),
+          color: const Color(0xFFE65100),
+          onTap: () => AppNavigation.push(context, '/gallery'),
+        ),
       _MoreMenuItem(
         icon: Icons.settings_rounded,
         title: l10n.tr('more.settings'),
         color: const Color(0xFF334155),
         onTap: () => AppNavigation.push(context, '/settings'),
       ),
-      if (RoutePermissions.canAccess(user.role, '/meetings'))
-        _MoreMenuItem(
-          icon: Icons.event_available_rounded,
-          title: 'Meetings',
-          color: const Color(0xFF0277BD),
-          onTap: () => AppNavigation.push(context, '/meetings'),
-        ),
-      if (RoutePermissions.canAccess(user.role, '/applications'))
-        _MoreMenuItem(
-          icon: Icons.note_add_rounded,
-          title: 'Applications',
-          color: const Color(0xFFEF6C00),
-          onTap: () => AppNavigation.push(context, '/applications'),
-        ),
-      if (RoutePermissions.canAccess(user.role, '/reports'))
+      if (RoutePermissions.canAccess(user.role, '/reports') &&
+          !homeRoutes.contains('/reports'))
         _MoreMenuItem(
           icon: Icons.bar_chart_rounded,
           title: 'Reports',
           color: const Color(0xFF2E7D32),
           onTap: () => AppNavigation.push(context, '/reports'),
         ),
-      if (RoutePermissions.canAccess(user.role, '/admin'))
+      if (RoutePermissions.canAccess(user.role, '/admin') &&
+          !homeRoutes.contains('/admin'))
         _MoreMenuItem(
           icon: Icons.admin_panel_settings_rounded,
           title: 'Member Admin',
@@ -113,12 +118,6 @@ class MoreScreen extends ConsumerWidget {
         flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: AppColors.headerGradient),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search_rounded, color: Colors.white),
-            onPressed: () => AppNavigation.push(context, '/directory'),
-          ),
-        ],
       ),
       body: SingleChildScrollView(
         child: Column(

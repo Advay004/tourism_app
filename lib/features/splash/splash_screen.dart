@@ -72,7 +72,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 children: [
                   const AppLogo(
                     width: 220,
-                    assetPath: AppAssets.loginLogo,
+                    assetPath: AppAssets.logo,
                   ),
 
                   const SizedBox(height: 24),

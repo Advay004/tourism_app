@@ -58,12 +58,40 @@ def _ensure_property_review_columns() -> None:
                 )
 
 
+def _ensure_user_columns() -> None:
+    """Add newer user columns to databases created by earlier app versions."""
+    columns = {
+        column["name"] for column in inspect(engine).get_columns("users")
+    }
+    ts_type = (
+        "TIMESTAMP WITH TIME ZONE"
+        if engine.dialect.name == "postgresql"
+        else "DATETIME"
+    )
+    additions = {
+        "password_hash": "VARCHAR(255)",
+        "is_activated": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "is_suspended": "BOOLEAN NOT NULL DEFAULT FALSE",
+        "suspended_at": ts_type,
+        "suspended_by": "VARCHAR(64)",
+        "suspension_reason": "VARCHAR(500) NOT NULL DEFAULT ''",
+        "avatar_url": "VARCHAR(300)",
+    }
+    with engine.begin() as connection:
+        for name, definition in additions.items():
+            if name not in columns:
+                connection.execute(
+                    text(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+                )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.auto_create_tables:
         Base.metadata.create_all(bind=engine)
         _ensure_meeting_detail_columns()
         _ensure_property_review_columns()
+        _ensure_user_columns()
         logger.info("Database tables ensured.")
 
     if settings.seed_on_startup:
