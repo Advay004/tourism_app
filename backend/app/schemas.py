@@ -142,11 +142,18 @@ class PropertyReviewRequest(BaseModel):
     reason: str = Field(default="", max_length=1000)
 
 
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: str | None = Field(default=None, max_length=160)
+    mobile: str | None = Field(default=None, pattern=r"^[0-9]{10}$")
+
+
 class AdminMemberCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     email: str = Field(default="", max_length=160)
     member_id: str = Field(min_length=1, max_length=40)
+    role: RoleName | None = Field(default=None)
 
 
 class AdminMemberUpdateRequest(BaseModel):
@@ -156,6 +163,7 @@ class AdminMemberUpdateRequest(BaseModel):
     member_id: str | None = Field(default=None, min_length=1, max_length=40)
     property_name: str | None = Field(default=None, max_length=160)
     membership_status: str | None = Field(default=None, max_length=40)
+    role: RoleName | None = Field(default=None)
 
 
 class RoleAssignRequest(BaseModel):

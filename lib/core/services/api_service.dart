@@ -3,7 +3,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../app/routes.dart';
+import '../auth/session_manager.dart';
 import '../config/api_config.dart';
+import 'storage_service.dart';
 
 /// Thrown for every failed API call. [message] is safe to show to the user.
 class ApiException implements Exception {
@@ -102,6 +105,13 @@ class ApiService {
     }
 
     final decoded = _decode(response);
+
+    if (response.statusCode == 401 && token != null && token.isNotEmpty) {
+      await StorageService.clearAuthToken();
+      await StorageService.clearUser();
+      SessionManager.instance.clear();
+      appRouter.go('/login');
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(

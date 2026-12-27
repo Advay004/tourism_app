@@ -1,18 +1,29 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/auth/session_manager.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/providers/auth_provider.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../models/admin_member.dart';
+import '../../models/user.dart';
 
-class AdminScreen extends StatefulWidget {
+class AdminScreen extends ConsumerStatefulWidget {
   const AdminScreen({super.key});
 
   @override
-  State<AdminScreen> createState() => _AdminScreenState();
+  ConsumerState<AdminScreen> createState() => _AdminScreenState();
 }
 
-class _AdminScreenState extends State<AdminScreen> {
+class _AdminScreenState extends ConsumerState<AdminScreen> {
+  static const _roleOptions = <({String value, String label})>[
+    (value: 'president', label: 'President'),
+    (value: 'secretary', label: 'Secretary'),
+    (value: 'member', label: 'Member'),
+  ];
   final _api = ApiService();
 
   List<AdminMember> _members = const [];
@@ -53,10 +64,17 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Future<void> _createOrEdit({AdminMember? existing}) async {
+    final isPresident =
+        ref.read(currentUserProvider).role == UserRole.president;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final mobileCtrl = TextEditingController(text: existing?.mobile ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
     final memberCtrl = TextEditingController(text: existing?.memberId ?? '');
+    final initialRole =
+        _roleOptions.any((o) => o.value == existing?.role)
+            ? existing!.role
+            : 'member';
+    var selectedRole = initialRole;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -83,6 +101,27 @@ class _AdminScreenState extends State<AdminScreen> {
                   controller: memberCtrl,
                   decoration: const InputDecoration(labelText: 'Membership Number'),
                 ),
+                if (isPresident) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedRole,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Role'),
+                    items: _roleOptions
+                        .map(
+                          (opt) => DropdownMenuItem<String>(
+                            value: opt.value,
+                            child: Text(opt.label),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => selectedRole = value);
+                      }
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -107,6 +146,7 @@ class _AdminScreenState extends State<AdminScreen> {
       'mobile': mobileCtrl.text.trim(),
       'email': emailCtrl.text.trim(),
       'member_id': memberCtrl.text.trim(),
+      if (isPresident) 'role': selectedRole,
     };
 
     try {
@@ -115,6 +155,15 @@ class _AdminScreenState extends State<AdminScreen> {
         await _api.post('/admin/members', body: body, token: token);
       } else {
         await _api.patch('/admin/members/${existing.id}', body: body, token: token);
+        final currentId = ref.read(currentUserProvider).id;
+        if (isPresident &&
+            existing.id == currentId &&
+            selectedRole != existing.role) {
+          await AuthService().logout();
+          SessionManager.instance.clear();
+          if (mounted) context.go('/login');
+          return;
+        }
       }
       await _load();
       if (mounted) {

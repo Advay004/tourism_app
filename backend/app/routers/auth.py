@@ -16,6 +16,7 @@ from ..schemas import (
     ActivateVerifyRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     ResendOtpRequest,
     ResetPasswordRequest,
     VerifyOtpRequest,
@@ -187,6 +188,32 @@ def resend_otp(
 @router.get("/me")
 def me(user: User = Depends(get_current_user)) -> dict:
     return {"user": user_to_dict(user)}
+
+
+@router.patch("/me")
+def update_me(
+    payload: ProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    if payload.mobile is not None and payload.mobile != user.mobile:
+        existing = db.scalar(
+            select(User).where(User.mobile == payload.mobile, User.id != user.id)
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This mobile number is already registered to another member.",
+            )
+        user.mobile = payload.mobile
+    if payload.name is not None:
+        user.name = payload.name.strip()
+    if payload.email is not None:
+        user.email = payload.email.strip()
+
+    db.commit()
+    db.refresh(user)
+    return {"message": "Profile updated.", "user": user_to_dict(user)}
 
 
 @router.post("/logout")
