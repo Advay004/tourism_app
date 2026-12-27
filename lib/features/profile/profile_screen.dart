@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/session_manager.dart';
+import '../../core/config/api_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/services/api_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/storage_service.dart';
@@ -109,6 +113,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  Future<void> _editProfile(UserModel user) async {
+    final updated = await showModalBottomSheet<UserModel>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _EditProfileSheet(user: user),
+    );
+    if (!mounted || updated == null) return;
+
+    ref.read(currentUserProvider.notifier).state = updated;
+    SessionManager.instance.setUser(updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
@@ -120,12 +140,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Edit Profile',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Profile editing mode active')),
-              );
-            },
+            onPressed: () => _editProfile(user),
           ),
         ],
       ),
@@ -470,6 +487,185 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  final UserModel user;
+
+  const _EditProfileSheet({required this.user});
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final TextEditingController _nameCtrl =
+      TextEditingController(text: widget.user.name);
+  late final TextEditingController _mobileCtrl =
+      TextEditingController(text: widget.user.mobileNumber);
+  late final TextEditingController _emailCtrl =
+      TextEditingController(text: widget.user.email);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _mobileCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _nameCtrl.text.trim();
+    final mobile = _mobileCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
+
+    if (name.isEmpty) {
+      setState(() => _error = 'Name cannot be empty.');
+      return;
+    }
+    if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
+      setState(() => _error = 'Enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      UserModel updated;
+      if (ApiConfig.isConfigured) {
+        final token = await StorageService.getAuthToken();
+        final resp = await ApiService().patch(
+          '/auth/me',
+          body: {
+            'name': name,
+            'mobile': mobile,
+            'email': email,
+          },
+          token: token,
+        );
+        final rawUser = resp['user'];
+        final fallback = UserModel.fromJson({
+          ...widget.user.toJson(),
+          'name': name,
+          'mobile': mobile,
+          'email': email,
+        });
+        updated = rawUser is Map
+            ? UserModel.fromJson(Map<String, dynamic>.from(rawUser))
+            : fallback;
+      } else {
+        updated = UserModel.fromJson({
+          ...widget.user.toJson(),
+          'name': name,
+          'mobile': mobile,
+          'email': email,
+        });
+      }
+
+      await StorageService.saveUserJson(jsonEncode(updated.toJson()));
+      if (!mounted) return;
+      Navigator.pop(context, updated);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Edit Profile',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _mobileCtrl,
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                decoration: const InputDecoration(
+                  labelText: 'Mobile Number',
+                  prefixText: '+91 ',
+                  prefixIcon: Icon(Icons.phone_android_rounded),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email Address',
+                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.error, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving...' : 'Save Changes'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

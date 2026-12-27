@@ -419,6 +419,13 @@ def create_member(
         )
 
     initial_role = "member"
+    if payload.role is not None and payload.role != "member":
+        if not user_has_any_role(actor, "president"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the President can assign member roles.",
+            )
+        initial_role = payload.role
 
     user = User(
         name=payload.name.strip(),
@@ -536,6 +543,31 @@ def update_member(
                 "new": new_prop_id,
             }
             user.property_id = new_prop_id
+    if payload.role is not None and payload.role != user.role:
+        if not user_has_any_role(actor, "president"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the President can change member roles.",
+            )
+        old_role = user.role
+        existing_assignments = db.scalars(
+            select(UserRoleAssignment).where(
+                UserRoleAssignment.user_id == user.id
+            )
+        ).all()
+        for assignment in existing_assignments:
+            db.delete(assignment)
+        db.flush()
+        db.add(
+            UserRoleAssignment(
+                user_id=user.id,
+                role=payload.role,
+                assigned_by=actor.id,
+            )
+        )
+        user.role = payload.role
+        changes["role"] = {"old": old_role, "new": payload.role}
+        _revoke_all_sessions(db, user.id)
 
     if changes:
         record_audit(
@@ -607,6 +639,7 @@ def assign_role(
     db.flush()
     db.refresh(user)
     _sync_primary_role(user)
+    _revoke_all_sessions(db, user.id)
 
     record_audit(
         db,
@@ -684,6 +717,7 @@ def remove_role(
     db.flush()
     db.refresh(user)
     _sync_primary_role(user)
+    _revoke_all_sessions(db, user.id)
 
     record_audit(
         db,

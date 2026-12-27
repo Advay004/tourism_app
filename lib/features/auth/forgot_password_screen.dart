@@ -5,6 +5,7 @@ import '../../core/config/api_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/utils/navigation_utils.dart';
+import '../../core/utils/password_validator.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/widgets/app_button.dart';
 
@@ -89,8 +90,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
 
-    if (password.length < 6) {
-      _showError('Password must be at least 6 characters.');
+    final passwordError = PasswordValidator.validate(password);
+    if (passwordError != null) {
+      _showError(passwordError);
       return;
     }
 
@@ -193,6 +195,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'New Password',
+                    helperText: PasswordValidator.requirementsSummary,
+                    helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(

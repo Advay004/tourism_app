@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/providers/auth_provider.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/utils/navigation_utils.dart';
+import '../../models/user.dart';
 
 class HelpDeskRequestsScreen extends ConsumerStatefulWidget {
   const HelpDeskRequestsScreen({super.key});
@@ -17,9 +19,22 @@ class HelpDeskRequestsScreen extends ConsumerStatefulWidget {
 
 class _HelpDeskRequestsScreenState
     extends ConsumerState<HelpDeskRequestsScreen> {
+  static const _statusOptions = <({String value, String label})>[
+    (value: 'open', label: 'Open'),
+    (value: 'in_progress', label: 'In Progress'),
+    (value: 'resolved', label: 'Resolved'),
+    (value: 'closed', label: 'Closed'),
+  ];
+
   late Future<List<Map<String, dynamic>>> _requests;
   String _query = '';
   String _statusFilter = 'All';
+  final Set<String> _updatingIds = <String>{};
+
+  bool get _isManager {
+    final user = ref.watch(currentUserProvider);
+    return user.role == UserRole.president || user.role == UserRole.secretary;
+  }
 
   @override
   void initState() {
@@ -49,6 +64,65 @@ class _HelpDeskRequestsScreenState
 
   String _text(Map<String, dynamic> request, String key) =>
       request[key]?.toString().trim() ?? '';
+
+  String _firstText(Map<String, dynamic> request, List<String> keys) {
+    for (final key in keys) {
+      final v = _text(request, key);
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  String _normalizedStatusValue(String raw) {
+    final lower = raw.trim().toLowerCase().replaceAll(' ', '_');
+    return switch (lower) {
+      'in_progress' || 'resolved' || 'closed' || 'open' => lower,
+      _ => 'open',
+    };
+  }
+
+  Future<void> _updateStatus(
+    Map<String, dynamic> item,
+    String newStatus,
+  ) async {
+    final id = _text(item, 'id');
+    if (id.isEmpty || _updatingIds.contains(id)) return;
+
+    setState(() => _updatingIds.add(id));
+    try {
+      final token = await StorageService.getAuthToken();
+      await ApiService().patch(
+        '/support/tickets/$id/status',
+        body: {'status': newStatus},
+        token: token,
+      );
+      if (!mounted) return;
+      setState(() {
+        item['status'] = newStatus;
+      });
+      final label = _statusOptions
+          .firstWhere(
+            (o) => o.value == newStatus,
+            orElse: () => (value: newStatus, label: newStatus),
+          )
+          .label;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ticket marked as $label.')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _updatingIds.remove(id));
+      }
+    }
+  }
 
   String _formatDate(String raw) {
     if (raw.isEmpty) return '';
@@ -104,7 +178,7 @@ class _HelpDeskRequestsScreenState
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const SafeBackButton(color: Colors.white),
-        title: const Text('Help Desk Requests'),
+        title: Text(_isManager ? 'Help Desk Requests' : 'My Support Tickets'),
         centerTitle: true,
         flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: AppColors.headerGradient),
@@ -191,7 +265,7 @@ class _HelpDeskRequestsScreenState
                   final searchable = [
                     _text(item, 'subject'),
                     _text(item, 'message'),
-                    _text(item, 'user_name'),
+                    _firstText(item, const ['requester_name', 'user_name']),
                     _text(item, 'category'),
                     _text(item, 'status'),
                   ].join(' ').toLowerCase();
@@ -354,12 +428,15 @@ class _HelpDeskRequestsScreenState
   }
 
   Widget _ticketCard(Map<String, dynamic> item) {
+    final id = _text(item, 'id');
     final subject = _text(item, 'subject');
     final message = _text(item, 'message');
-    final userName = _text(item, 'user_name');
+    final userName = _firstText(item, const ['requester_name', 'user_name']);
     final category = _text(item, 'category');
     final createdAt = _formatDate(_text(item, 'created_at'));
     final style = _statusStyle(_text(item, 'status'));
+    final currentStatus = _normalizedStatusValue(_text(item, 'status'));
+    final updating = _updatingIds.contains(id);
     final displayUser = userName.isEmpty ? 'Member' : userName;
     final initial = displayUser[0].toUpperCase();
 
@@ -462,6 +539,57 @@ class _HelpDeskRequestsScreenState
                   ),
                 ),
               ],
+              if (_isManager) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('${id}_$currentStatus'),
+                  initialValue: currentStatus,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Update status',
+                    filled: true,
+                    fillColor: AppColors.background,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    suffixIcon: updating
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  items: _statusOptions
+                      .map(
+                        (opt) => DropdownMenuItem<String>(
+                          value: opt.value,
+                          child: Text(opt.label),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: updating
+                      ? null
+                      : (value) {
+                          if (value != null && value != currentStatus) {
+                            _updateStatus(item, value);
+                          }
+                        },
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -517,11 +645,11 @@ class _HelpDeskRequestsScreenState
   void _showTicketDetails(Map<String, dynamic> item) {
     final subject = _text(item, 'subject');
     final message = _text(item, 'message');
-    final userName = _text(item, 'user_name');
+    final userName = _firstText(item, const ['requester_name', 'user_name']);
     final category = _text(item, 'category');
     final createdAt = _formatDate(_text(item, 'created_at'));
-    final email = _text(item, 'user_email');
-    final mobile = _text(item, 'user_mobile');
+    final email = _firstText(item, const ['requester_email', 'user_email']);
+    final mobile = _firstText(item, const ['requester_mobile', 'user_mobile']);
     final style = _statusStyle(_text(item, 'status'));
 
     showModalBottomSheet<void>(

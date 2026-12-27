@@ -10,28 +10,22 @@ void main() {
     }
   });
 
-  test('committee directory is limited to committee roles', () {
-    for (final role in [
-      UserRole.president,
-      UserRole.secretary,
-      UserRole.treasurer,
-      UserRole.executiveCommittee,
-    ]) {
+  test('committee directory is available to all signed-in roles', () {
+    for (final role in UserRole.values) {
       expect(RoutePermissions.canAccess(role, '/committee'), isTrue);
     }
-
-    expect(RoutePermissions.canAccess(UserRole.member, '/committee'), isFalse);
-    expect(
-      RoutePermissions.canAccess(UserRole.representative, '/committee'),
-      isFalse,
-    );
   });
 
   test('unrestricted routes are available to every signed-in role', () {
     for (final role in UserRole.values) {
       expect(RoutePermissions.canAccess(role, '/dashboard'), isTrue);
       expect(RoutePermissions.canAccess(role, '/notices'), isTrue);
-      expect(RoutePermissions.canAccess(role, '/directory'), isTrue);
+    }
+  });
+
+  test('directory is disabled for all roles', () {
+    for (final role in UserRole.values) {
+      expect(RoutePermissions.canAccess(role, '/directory'), isFalse);
     }
   });
 
@@ -42,5 +36,22 @@ void main() {
       RoutePermissions.canAccess(UserRole.member, '/settings?tab=language'),
       isTrue,
     );
+  });
+
+  test('member admin is limited to president and secretary', () {
+    expect(RoutePermissions.canAccess(UserRole.president, '/admin'), isTrue);
+    expect(RoutePermissions.canAccess(UserRole.secretary, '/admin'), isTrue);
+    for (final role in UserRole.values) {
+      if (role != UserRole.president && role != UserRole.secretary) {
+        expect(RoutePermissions.canAccess(role, '/admin'), isFalse);
+      }
+    }
+  });
+
+  test('meetings and applications are disabled for all roles', () {
+    for (final role in UserRole.values) {
+      expect(RoutePermissions.canAccess(role, '/meetings'), isFalse);
+      expect(RoutePermissions.canAccess(role, '/applications'), isFalse);
+    }
   });
 }

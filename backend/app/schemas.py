@@ -1,7 +1,22 @@
+import re
 from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _validate_strong_password(value: str) -> str:
+    if len(value) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    if not re.search(r"[A-Z]", value):
+        raise ValueError("Password must include at least one uppercase letter.")
+    if not re.search(r"[a-z]", value):
+        raise ValueError("Password must include at least one lowercase letter.")
+    if not re.search(r"[0-9]", value):
+        raise ValueError("Password must include at least one number.")
+    if not re.search(r"[^A-Za-z0-9\s]", value):
+        raise ValueError("Password must include at least one special symbol.")
+    return value
 
 RoleName = Literal[
     "president",
@@ -36,7 +51,12 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     otp: str = Field(pattern=r"^[0-9]{6}$")
-    password: str = Field(min_length=6, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
 
 class ActivateRequest(BaseModel):
@@ -48,8 +68,13 @@ class ActivateVerifyRequest(BaseModel):
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     membership_no: str = Field(min_length=1, max_length=40)
     otp: str = Field(pattern=r"^[0-9]{6}$")
-    password: str = Field(min_length=6, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
     device_id: str = Field(min_length=1, max_length=160)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
 
 class EventRegistrationRequest(BaseModel):
@@ -95,6 +120,10 @@ class SupportTicketRequest(BaseModel):
     message: str = Field(min_length=1, max_length=5000)
 
 
+class SupportTicketStatusRequest(BaseModel):
+    status: Literal["open", "in_progress", "resolved", "closed"]
+
+
 class PropertyCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     category: str = Field(default="", max_length=80)
@@ -113,11 +142,18 @@ class PropertyReviewRequest(BaseModel):
     reason: str = Field(default="", max_length=1000)
 
 
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: str | None = Field(default=None, max_length=160)
+    mobile: str | None = Field(default=None, pattern=r"^[0-9]{10}$")
+
+
 class AdminMemberCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     mobile: str = Field(pattern=r"^[0-9]{10}$")
     email: str = Field(default="", max_length=160)
     member_id: str = Field(min_length=1, max_length=40)
+    role: RoleName | None = Field(default=None)
 
 
 class AdminMemberUpdateRequest(BaseModel):
@@ -127,6 +163,7 @@ class AdminMemberUpdateRequest(BaseModel):
     member_id: str | None = Field(default=None, min_length=1, max_length=40)
     property_name: str | None = Field(default=None, max_length=160)
     membership_status: str | None = Field(default=None, max_length=40)
+    role: RoleName | None = Field(default=None)
 
 
 class RoleAssignRequest(BaseModel):

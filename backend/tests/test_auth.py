@@ -162,12 +162,22 @@ def test_password_reset_flow(client, login_headers):
     assert forgot.status_code == 200
     otp = forgot.json()["debug_otp"]
 
+    weak = client.post(
+        "/auth/reset-password",
+        json={
+            "mobile": "9876543213",
+            "otp": otp,
+            "password": "weak",
+        },
+    )
+    assert weak.status_code == 422
+
     reset = client.post(
         "/auth/reset-password",
         json={
             "mobile": "9876543213",
             "otp": otp,
-            "password": "brand-new-pass",
+            "password": "BrandNew@123",
         },
     )
     assert reset.status_code == 200
@@ -189,7 +199,7 @@ def test_password_reset_flow(client, login_headers):
         "/auth/login",
         json={
             "mobile": "9876543213",
-            "password": "brand-new-pass",
+            "password": "BrandNew@123",
             "device_id": "dev_reset",
         },
     )
@@ -217,7 +227,7 @@ def test_activation_flow_for_pending_member(client):
             "mobile": "9876543217",
             "membership_no": "CTM-PD-008",
             "otp": otp,
-            "password": "activated-pass",
+            "password": "Activated@123",
             "device_id": "dev_activation",
         },
     )
@@ -237,7 +247,7 @@ def test_activation_flow_for_pending_member(client):
         "/auth/login",
         json={
             "mobile": "9876543217",
-            "password": "activated-pass",
+            "password": "Activated@123",
             "device_id": "dev_activation",
         },
     )

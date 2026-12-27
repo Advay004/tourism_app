@@ -20,6 +20,7 @@ from ..schemas import (
     EventRegistrationRequest,
     PropertyCreateRequest,
     SupportTicketRequest,
+    SupportTicketStatusRequest,
 )
 from ..serializers import property_to_dict, ticket_to_dict
 
@@ -92,13 +93,17 @@ def register_for_event(
 @router.get("/support/tickets")
 def list_support_tickets(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("president", "secretary")),
+    user: User = Depends(get_current_user),
 ) -> dict:
-    rows = db.execute(
+    is_manager = any(r in {"president", "secretary"} for r in user.roles)
+    stmt = (
         select(SupportTicket, User)
         .join(User, User.id == SupportTicket.user_id)
         .order_by(SupportTicket.created_at.desc())
-    ).all()
+    )
+    if not is_manager:
+        stmt = stmt.where(SupportTicket.user_id == user.id)
+    rows = db.execute(stmt).all()
     return {
         "data": [
             {
@@ -110,6 +115,28 @@ def list_support_tickets(
             }
             for ticket, requester in rows
         ]
+    }
+
+
+@router.patch("/support/tickets/{ticket_id}/status")
+def update_support_ticket_status(
+    ticket_id: str,
+    payload: SupportTicketStatusRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("president", "secretary")),
+) -> dict:
+    ticket = db.get(SupportTicket, ticket_id)
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Support ticket not found.",
+        )
+    ticket.status = payload.status
+    db.commit()
+    db.refresh(ticket)
+    return {
+        "message": "Ticket status updated.",
+        "ticket": ticket_to_dict(ticket),
     }
 
 

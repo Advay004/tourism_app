@@ -1,36 +1,41 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/providers/content_service_provider.dart';
 import '../../core/utils/navigation_utils.dart';
+import '../../models/directory_member.dart';
 
-class CommitteeScreen extends StatefulWidget {
+class CommitteeScreen extends ConsumerStatefulWidget {
   const CommitteeScreen({super.key});
 
   @override
-  State<CommitteeScreen> createState() => _CommitteeScreenState();
+  ConsumerState<CommitteeScreen> createState() => _CommitteeScreenState();
 }
 
-class _CommitteeScreenState extends State<CommitteeScreen>
+class _CommitteeScreenState extends ConsumerState<CommitteeScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  static const _officeBearers = [
-    ('Vinoj M.V.', 'President', 'Cherai Beach Resorts', '+91 98765 43210'),
-    ('Shaju Antony', 'Secretary', 'Blue Waters Resort', '+91 98765 43211'),
-    ('Saiju T.V.', 'Treasurer', 'Sea Lagoon Health Resort', '+91 98765 43212'),
-  ];
-
-  static const _committeeMembers = [
-    ('Pradeep Kumar', 'Executive Committee', 'Malabar House Cherai', '+91 98765 43213'),
-    ('Meera Nair', 'Technology Coordinator', 'Coastal Heritage Suites', '+91 98765 43214'),
-    ('Ramesh Babu', 'Executive Committee', 'Palm Grove Beach Inn', '+91 98765 43218'),
-    ('Deepa Menon', 'Executive Committee', 'Vypin Lagoon Villa', '+91 98765 43219'),
-  ];
+  late Future<List<DirectoryMember>> _membersFuture;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _membersFuture = ref.read(contentServiceProvider).fetchDirectory();
+  }
+
+  Future<void> _refresh() async {
+    final next = ref.read(contentServiceProvider).fetchDirectory();
+    setState(() => _membersFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
+
+  bool _isOfficeBearer(DirectoryMember m) {
+    final r = m.role.trim().toLowerCase();
+    return r == 'president' || r == 'secretary';
   }
 
   @override
@@ -94,18 +99,31 @@ class _CommitteeScreenState extends State<CommitteeScreen>
                 ),
                 tabs: const [
                   Tab(text: 'Office Bearers'),
-                  Tab(text: 'Committee Members'),
+                  Tab(text: 'Members'),
                 ],
               ),
             ),
           ),
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _officeBearersTab(),
-                _committeeMembersTab(),
-              ],
+            child: FutureBuilder<List<DirectoryMember>>(
+              future: _membersFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final all = snapshot.data ?? DirectoryMember.demoMembers;
+                final officeBearers = all.where(_isOfficeBearer).toList();
+                final otherMembers =
+                    all.where((m) => !_isOfficeBearer(m)).toList();
+
+                return TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _officeBearersTab(officeBearers),
+                    _membersTab(otherMembers),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -113,114 +131,90 @@ class _CommitteeScreenState extends State<CommitteeScreen>
     );
   }
 
-  Widget _officeBearersTab() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
-      children: [
-        // Grouped card containing Office Bearers
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
-            boxShadow: AppColors.cardShadow,
+  Widget _officeBearersTab(List<DirectoryMember> officeBearers) {
+    final president = officeBearers
+        .where((m) => m.role.trim().toLowerCase() == 'president')
+        .firstOrNull;
+    final secretary = officeBearers
+        .where((m) => m.role.trim().toLowerCase() == 'secretary')
+        .firstOrNull;
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppColors.cardShadow,
+            ),
+            child: officeBearers.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        'No office bearers listed.',
+                        style: TextStyle(color: AppColors.secondaryText),
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < officeBearers.length; i++) ...[
+                        if (i > 0)
+                          const Divider(height: 1, indent: 74, endIndent: 16),
+                        _bearerRow(
+                          officeBearers[i].name,
+                          officeBearers[i].role,
+                          officeBearers[i].propertyName,
+                          officeBearers[i].mobile,
+                          showDetails: true,
+                        ),
+                      ],
+                    ],
+                  ),
           ),
-          child: Column(
+
+          const SizedBox(height: 22),
+
+          const Text(
+            'Contact Committee',
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          Row(
             children: [
-              for (var i = 0; i < _officeBearers.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 74, endIndent: 16),
-                _bearerRow(
-                  _officeBearers[i].$1,
-                  _officeBearers[i].$2,
-                  _officeBearers[i].$3,
-                  _officeBearers[i].$4,
-                ),
-              ],
+              _quickContactBadge(
+                'President',
+                Icons.workspace_premium_rounded,
+                const Color(0xFFE5A000),
+                const Color(0xFFFFF4D6),
+                president == null
+                    ? 'President contact unavailable'
+                    : '${president.name} • ${president.mobile}',
+              ),
+              const SizedBox(width: 10),
+              _quickContactBadge(
+                'Secretary',
+                Icons.person_rounded,
+                const Color(0xFF0A4EB8),
+                const Color(0xFFE8F1FF),
+                secretary == null
+                    ? 'Secretary contact unavailable'
+                    : '${secretary.name} • ${secretary.mobile}',
+              ),
             ],
           ),
-        ),
-
-        const SizedBox(height: 16),
-
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: () => AppNavigation.push(context, '/directory'),
-            icon: const SizedBox.shrink(),
-            label: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'View All Members',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-                ),
-                SizedBox(width: 6),
-                Icon(Icons.arrow_forward_rounded, size: 17),
-              ],
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(26),
-              ),
-              elevation: 2,
-              shadowColor: AppColors.primary.withValues(alpha: 0.3),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 26),
-
-        Row(
-          children: [
-            const Text(
-              'Contact Committee',
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-              ),
-            ),
-            const Spacer(),
-            Icon(
-              Icons.share_outlined,
-              size: 19,
-              color: AppColors.secondaryText.withValues(alpha: 0.8),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 12),
-
-        Row(
-          children: [
-            _quickContactBadge(
-              'President',
-              Icons.workspace_premium_rounded,
-              const Color(0xFFE5A000),
-              const Color(0xFFFFF4D6),
-              'Vinoj M.V. • +91 98765 43210',
-            ),
-            const SizedBox(width: 10),
-            _quickContactBadge(
-              'Secretary',
-              Icons.person_rounded,
-              const Color(0xFF0A4EB8),
-              const Color(0xFFE8F1FF),
-              'Shaju Antony • +91 98765 43211',
-            ),
-            const SizedBox(width: 10),
-            _quickContactBadge(
-              'Treasurer',
-              Icons.currency_rupee_rounded,
-              const Color(0xFF1FA958),
-              const Color(0xFFE8F8EE),
-              'Saiju T.V. • +91 98765 43212',
-            ),
-          ],
-        ),
 
         const SizedBox(height: 14),
 
@@ -265,39 +259,62 @@ class _CommitteeScreenState extends State<CommitteeScreen>
           ),
         ),
       ],
+    ),
     );
   }
 
-  Widget _committeeMembersTab() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
-            boxShadow: AppColors.cardShadow,
+  Widget _membersTab(List<DirectoryMember> members) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppColors.cardShadow,
+            ),
+            child: members.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        'No members listed.',
+                        style: TextStyle(color: AppColors.secondaryText),
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < members.length; i++) ...[
+                        if (i > 0)
+                          const Divider(height: 1, indent: 74, endIndent: 16),
+                        _bearerRow(
+                          members[i].name,
+                          members[i].role,
+                          members[i].propertyName,
+                          members[i].mobile,
+                          showDetails: false,
+                        ),
+                      ],
+                    ],
+                  ),
           ),
-          child: Column(
-            children: [
-              for (var i = 0; i < _committeeMembers.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 74, endIndent: 16),
-                _bearerRow(
-                  _committeeMembers[i].$1,
-                  _committeeMembers[i].$2,
-                  _committeeMembers[i].$3,
-                  _committeeMembers[i].$4,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _bearerRow(String name, String role, String resort, String phone) {
+  Widget _bearerRow(
+    String name,
+    String role,
+    String property,
+    String phone, {
+    required bool showDetails,
+  }) {
     final initials = name
         .split(' ')
         .where((s) => s.isNotEmpty)
@@ -319,7 +336,7 @@ class _CommitteeScreenState extends State<CommitteeScreen>
               radius: 23,
               backgroundColor: AppColors.primaryLight,
               child: Text(
-                initials,
+                initials.isEmpty ? '?' : initials,
                 style: const TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w800,
@@ -341,39 +358,54 @@ class _CommitteeScreenState extends State<CommitteeScreen>
                     color: AppColors.text,
                   ),
                 ),
-                Text(
-                  role,
-                  style: const TextStyle(
-                    color: AppColors.secondaryText,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                if (showDetails) ...[
+                  Text(
+                    role,
+                    style: const TextStyle(
+                      color: AppColors.secondaryText,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-                Text(
-                  resort,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.mutedText,
-                    fontSize: 11,
+                  if (property.isNotEmpty)
+                    Text(
+                      property,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.mutedText,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  if (phone.isNotEmpty)
+                    Text(
+                      phone,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                ] else if (property.isNotEmpty)
+                  Text(
+                    property,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 12.5,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
-          _circleAction(
-            Icons.call_rounded,
-            () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Calling $name ($phone)')),
+          if (showDetails && phone.isNotEmpty)
+            _circleAction(
+              Icons.call_rounded,
+              () => ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Calling $name ($phone)')),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _circleAction(
-            Icons.mail_outline_rounded,
-            () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Messaging $name ($role)')),
-            ),
-          ),
         ],
       ),
     );
